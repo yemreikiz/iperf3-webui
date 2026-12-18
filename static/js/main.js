@@ -3,8 +3,10 @@ import './version.js';
 import './runTest.js';
 import { initializeCSVPicker } from './csvPicker.js';
 import { initGauge } from './gauge.js';
+import { loadHistory } from './history.js';
 
 window.addEventListener('DOMContentLoaded', () => {
     initializeCSVPicker();
     initGauge();
+    loadHistory();
 });

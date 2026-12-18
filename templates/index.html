@@ -176,8 +176,9 @@
                 </div>
 
                 <div class="field" id="bandwidth-field" style="display: none;">
-                    <label for="bandwidth">Bandwidth per Stream <span class="hint">(0 for maximum)</span></label>
-                    <input type="string" id="bandwidth" value="0">
+                    <label for="bandwidth">Bandwidth per Stream <span class="hint">(e.g. 50M, 1G — 0 for unlimited)</span></label>
+                    <input type="text" id="bandwidth" value="0" placeholder="e.g. 50M">
+                    <div id="bandwidth-total" class="hint bw-total-hint"></div>
                 </div>
             </div>
 
@@ -198,6 +199,34 @@
                 Output
             </h2>
             <pre id="result">Waiting for input...</pre>
+        </div>
+
+        <!-- Test History Section -->
+        <div class="card output-card" id="history">
+            <h2>
+                <svg class="section-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                Test History
+                <a id="exportHistory" class="history-export" href="/results/export" download>Download CSV</a>
+            </h2>
+            <div class="table-container history-container">
+                <table id="historyTable">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Target</th>
+                            <th>Type</th>
+                            <th>Streams</th>
+                            <th>Limit</th>
+                            <th>Average</th>
+                            <th>Maximum</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
         </div>
     </main>
 

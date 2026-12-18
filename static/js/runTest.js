@@ -1,21 +1,35 @@
 import state from './state.js';
 import { initGauge, updateGauge } from './gauge.js';
+import { loadHistory } from './history.js';
 
 const runBtn = document.getElementById('runBtn');
 const resultEl = document.getElementById('result');
+const statusEl = document.querySelector('.status');
+
+// iperf3 accepts a bitrate suffix (K/M/G) or 0 for unlimited; bare numbers
+// would be interpreted as bits/sec, so anything else must be rejected loudly.
+const bandwidthRegex = /^0$|^\d+(\.\d+)?[KMG]$/i;
+
 runBtn.addEventListener('click', async () => {
     const target = state.ip;
     const port = state.port;
     const streams = state.streams;
-    let bandwidth = state.bandwidth.trim();
+    const bandwidth = state.bandwidth.trim();
     const protocol = state.protocol;
     const mode = state.mode;
     const units = state.units;
-    console.log(target, port, streams, bandwidth, protocol, mode, units)
 
-    const regex = /^\d+(\.\d+)?[KMG]$/i;
+    if (!target) {
+        resultEl.textContent = 'Target is required.';
+        statusEl.textContent = 'Invalid input';
+        return;
+    }
 
-    if (!regex.test(bandwidth)) bandwidth = "0";
+    if (!bandwidthRegex.test(bandwidth)) {
+        resultEl.textContent = `Invalid bandwidth value "${bandwidth}". Use a value like 50M, 1G, or 0 for unlimited.`;
+        statusEl.textContent = 'Invalid input';
+        return;
+    }
 
     resultEl.textContent = "Running iPerf3...\n";
     state.bandwidthSum = 0;
@@ -38,38 +52,34 @@ runBtn.addEventListener('click', async () => {
         let eventSource = new EventSource('/stream_iperf');
 
         eventSource.onmessage = (event) => {
-            if (parseFloat(event.data) < 0) {
-                document.querySelector(".status").textContent = "Complete";
+            const value = parseFloat(event.data);
+
+            if (value < 0) {
+                // Test finished (successfully or with an error): show final stats
+                // and refresh the persisted history.
+                const avg = state.bandwidthCount > 0 ? (state.bandwidthSum / state.bandwidthCount).toFixed(2) : 0;
+                statusEl.textContent = 'Complete';
+                document.querySelector('.avg_speed').textContent = `${avg} ${units}`;
+                document.querySelector('.max_speed').textContent = `${state.maxBandwidth.toFixed(2)} ${units}`;
                 eventSource.close();
-                // return;
+                loadHistory();
+                return;
             }
 
-            const avg = state.bandwidthCount > 0 ? (state.bandwidthSum / state.bandwidthCount).toFixed(2) : 0;
-            if (event.data === "--- TEST COMPLETED ---") {
-                resultEl.textContent += "Test completed successfully.\n";
-                eventSource.close();
+            if (isNaN(value)) {
+                // Non-numeric payload: iperf3 error or "server is busy" message.
+                statusEl.textContent = 'Error';
+                resultEl.textContent += event.data + '\n';
+                return;
             }
-            else if (event.data === "server is busy"){
-                document.querySelector(".status").textContent = "Server is Busy";
-            }
-            else {
-                let bandwidthValue = parseFloat(event.data);
-                if (!isNaN(bandwidthValue)) {
-                    if (bandwidthValue >= 0) {
-                        updateGauge(bandwidthValue);
-                        state.bandwidthSum += bandwidthValue;
-                        state.bandwidthCount += 1;
-                        if (bandwidthValue > state.maxBandwidth) state.maxBandwidth = bandwidthValue;
 
-                        document.querySelector(".status").textContent = "Running";
-                        resultEl.textContent += event.data + '\n';
-                    } else {
-                        document.querySelector(".status").textContent = "Complete";
-                        document.querySelector(".avg_speed").textContent = `${avg} ${units}`;
-                        document.querySelector(".max_speed").textContent = `${state.maxBandwidth} ${units}`;
-                    }
-                }
-            }
+            updateGauge(value);
+            state.bandwidthSum += value;
+            state.bandwidthCount += 1;
+            if (value > state.maxBandwidth) state.maxBandwidth = value;
+
+            statusEl.textContent = 'Running';
+            resultEl.textContent += event.data + '\n';
         };
 
         eventSource.onerror = (error) => {
@@ -80,5 +90,6 @@ runBtn.addEventListener('click', async () => {
     } catch (error) {
         console.error("Stream error:", error);
         resultEl.textContent = error.message;
+        statusEl.textContent = 'Error';
     }
 });

@@ -17,8 +17,33 @@ document.getElementById('streams').addEventListener('input', () => {
 
 document.getElementById('bandwidth').addEventListener('input', () => {
     state.bandwidth = document.getElementById('bandwidth').value;
-    // console.log('Updated bandwidth:', state.bandwidth);
+    updateBandwidthTotalHint();
 });
+
+// iperf3 applies -b per stream, so surface the resulting total to avoid
+// surprises like "50M" with 8 streams producing ~400 Mbit/s in aggregate.
+function updateBandwidthTotalHint() {
+    const hintEl = document.getElementById('bandwidth-total');
+    if (!hintEl) return;
+
+    const value = document.getElementById('bandwidth').value.trim();
+    const streams = parseInt(document.getElementById('streams').value, 10) || 1;
+    const match = value.match(/^(\d+(?:\.\d+)?)([KMG])$/i);
+
+    if (!match) {
+        hintEl.textContent = value === '0'
+            ? 'No limit — iperf3 will use the maximum available bandwidth.'
+            : '';
+        return;
+    }
+
+    const suffix = { K: 'Kbits', M: 'Mbits', G: 'Gbits' }[match[2].toUpperCase()];
+    const perStream = parseFloat(match[1]);
+    hintEl.textContent = `Total limit: ${(perStream * streams).toFixed(1)} ${suffix}/sec (${streams} stream${streams > 1 ? 's' : ''} × ${perStream}${match[2].toUpperCase()} — iperf3 limits each stream separately).`;
+}
+
+document.getElementById('streams').addEventListener('input', updateBandwidthTotalHint);
+updateBandwidthTotalHint();
 
 
 

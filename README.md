@@ -13,6 +13,7 @@ Run network speed tests easily from **any device** — macOS, Linux, Windows, or
 - ⚡ **Lightweight & Fast** — Built with Flask
 - 🔥 **Python 3 Only** — No legacy Python 2.7 code
 - 📈 **Live Speedometer** — Real-time results visualization
+- 📝 **Result Logging** — Every test is saved to `results/results.csv` plus a raw iperf3 log in `logs/`, with a Test History table and CSV export in the UI
 - 🔄 **Upload/Download Modes** — Easy switching
 - 🌍 **Cross-platform** — Works on desktops, laptops, and mobile
 - 🛠 **Customizable** — Streams, units (Kbits/Mbits/Gbits), target IP, Logos, themes
@@ -62,10 +63,13 @@ By default, the app will be available at:
 #### 1. Option A: Build and run the Docker image
 
 ```bash
-docker build -f Containerfile -t iperf3-webui:v1.4.0.1 
-docker run -it -p 5000:5000 -v ./env.yaml:/app/env.yaml iperf3-webui:v1.4.0.1
+docker build -f Containerfile -t iperf3-webui:v1.4.0.1
+docker run -it -p 5000:5000 -v ./env.yaml:/app/env.yaml -v ./results:/app/results -v ./logs:/app/logs iperf3-webui:v1.4.0.1
 
 ```
+
+> The `-v ./results:/app/results -v ./logs:/app/logs` mounts keep your test history
+> and raw logs on the host so they survive container rebuilds.
 #### 2. Option B: Pull pre-built image from GitHub Container Registry
 
 ```bash
@@ -104,6 +108,28 @@ Now access the Web UI at 👉 http://localhost:5000 from your browser.
 - Select **Upload** or **Download** mode.
 - Set **streams** and **units** if needed.
 - Click **Run iPerf3** and watch live results!
+
+### 📝 UDP Bandwidth Limit
+
+In UDP mode you can set a **bandwidth limit per stream** using iPerf3's format:
+a number with a `K`, `M`, or `G` suffix (e.g. `50M`, `1G`), or `0` for unlimited.
+Bare numbers are rejected — iPerf3 would interpret them as bits/sec.
+
+Note that iPerf3 applies the limit **per stream**: `50M` with 8 streams targets
+~400 Mbit/s in total. The UI shows the computed total under the input field.
+
+### 📊 Result Logging
+
+Every completed test (including failed ones) is recorded automatically:
+
+- `results/results.csv` — one summary row per test: timestamp, target, protocol,
+  mode, streams, bandwidth limit, average/maximum/receiver bitrate (Mbit/s),
+  UDP jitter and lost datagrams, status, and the linked raw log file.
+- `logs/<timestamp>_<protocol>_<mode>_<target>.log` — the full raw iPerf3 output
+  of that test, including the exact command used.
+
+The **Test History** card in the UI lists recent results and offers a
+**Download CSV** button (`/results/export`).
 
 ---
 

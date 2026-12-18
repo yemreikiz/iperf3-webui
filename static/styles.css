@@ -440,6 +440,79 @@ input:focus {
     border: 1px solid rgba(16, 185, 129, 0.2);
 }
 
+/* Test History */
+.bw-total-hint {
+    margin-top: 0.5rem;
+    line-height: 1.4;
+}
+
+.history-export {
+    margin-left: auto;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text);
+    text-decoration: none;
+    padding: 0.4rem 0.9rem;
+    background: var(--input-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--border-radius-sm);
+    transition: var(--transition);
+    white-space: nowrap;
+}
+
+.history-export:hover {
+    background: var(--hover-bg);
+    border-color: var(--primary-color);
+}
+
+.history-container {
+    max-height: 320px;
+    overflow-y: auto;
+    border: 1px solid var(--card-border);
+    border-radius: var(--border-radius-sm);
+}
+
+#historyTable {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+#historyTable th,
+#historyTable td {
+    padding: 0.75rem 1rem;
+    text-align: left;
+    border-bottom: 1px solid var(--card-border);
+    font-size: 0.9rem;
+    white-space: nowrap;
+}
+
+#historyTable th {
+    background: var(--card-bg);
+    font-weight: 600;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+#historyTable tr:hover {
+    background: var(--hover-bg);
+}
+
+#historyTable .history-empty {
+    text-align: center;
+    color: rgba(255, 255, 255, 0.5);
+    white-space: normal;
+}
+
+#historyTable .status-ok {
+    color: #10b981;
+}
+
+#historyTable .status-error {
+    color: #f43f5e;
+    white-space: normal;
+}
+
 /* Popup */
 #overlay {
     position: fixed;
