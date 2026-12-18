@@ -41,7 +41,7 @@ runBtn.addEventListener('click', async () => {
         const response = await fetch('/run_iperf', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ protocol, mode, streams, target, bandwidth, port, units })
+            body: JSON.stringify({ protocol, mode, streams, target, bandwidth, port, units, test_name: state.testName.trim() })
         });
 
         if (!response.ok) {

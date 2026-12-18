@@ -26,7 +26,7 @@ function renderHistory(results) {
     if (results.length === 0) {
         const row = document.createElement('tr');
         addCell(row, 'No tests recorded yet.', 'history-empty');
-        row.firstChild.colSpan = 8;
+        row.firstChild.colSpan = 9;
         tbody.appendChild(row);
         return;
     }
@@ -37,6 +37,7 @@ function renderHistory(results) {
         const limit = result.bandwidth_limit ? `${result.bandwidth_limit}/stream` : '--';
 
         addCell(row, result.timestamp);
+        addCell(row, result.test_name || '--');
         addCell(row, result.target);
         addCell(row, type);
         addCell(row, result.streams);

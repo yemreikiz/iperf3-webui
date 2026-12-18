@@ -120,6 +120,10 @@
             </div>
 
             <div class="card">
+                <div class="field">
+                    <label for="test-name">Test Name <span class="hint">(optional — labels this run in Test History)</span></label>
+                    <input type="text" id="test-name" maxlength="60" placeholder="e.g. Office Wi-Fi, 5GHz">
+                </div>
                 <div class="input-group">
                     <div class="input-wrapper">
                         <label for="target">Target IP</label>
@@ -215,6 +219,7 @@
                     <thead>
                         <tr>
                             <th>Time</th>
+                            <th>Name</th>
                             <th>Target</th>
                             <th>Type</th>
                             <th>Streams</th>

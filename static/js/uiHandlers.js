@@ -1,5 +1,9 @@
 import state from './state.js';
 
+document.getElementById('test-name').addEventListener('input', () => {
+    state.testName = document.getElementById('test-name').value;
+});
+
 document.getElementById('target').addEventListener('input', () => {
     state.ip = document.getElementById('target').value;
     // console.log('Updated IP:', state.ip);

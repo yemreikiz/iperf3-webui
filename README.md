@@ -122,9 +122,10 @@ Note that iPerf3 applies the limit **per stream**: `50M` with 8 streams targets
 
 Every completed test (including failed ones) is recorded automatically:
 
-- `results/results.csv` — one summary row per test: timestamp, target, protocol,
-  mode, streams, bandwidth limit, average/maximum/receiver bitrate (Mbit/s),
-  UDP jitter and lost datagrams, status, and the linked raw log file.
+- `results/results.csv` — one summary row per test: timestamp, optional test
+  name, target, protocol, mode, streams, bandwidth limit, average/maximum/
+  receiver bitrate (Mbit/s), UDP jitter and lost datagrams, status, and the
+  linked raw log file.
 - `logs/<timestamp>_<protocol>_<mode>_<target>.log` — the full raw iPerf3 output
   of that test, including the exact command used.
 

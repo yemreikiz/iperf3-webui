@@ -16,7 +16,7 @@ RESULTS_DIR = "results"
 LOGS_DIR = "logs"
 RESULTS_CSV = os.path.join(RESULTS_DIR, "results.csv")
 CSV_FIELDS = [
-    "timestamp", "target", "port", "protocol", "mode", "streams",
+    "timestamp", "test_name", "target", "port", "protocol", "mode", "streams",
     "bandwidth_limit", "avg_mbps", "max_mbps", "receiver_mbps",
     "jitter_ms", "lost_datagrams", "status", "error", "log_file",
 ]
@@ -97,6 +97,7 @@ def run_iperf():
     protocol = data.get("protocol")
     mode = data.get("mode")
     target = str(data.get("target") or "").strip()
+    test_name = str(data.get("test_name") or "").strip()[:60]
     port = data.get("port", "5201")
     bandwidth = str(data.get("bandwidth", "0")).strip()
     selected_unit = data.get("units", "Mbps")
@@ -131,6 +132,7 @@ def run_iperf():
 
     params = {
         "target": target,
+        "test_name": test_name,
         "port": int(port),
         "streams": streams,
         "protocol": protocol,
@@ -239,15 +241,36 @@ def stream_iperf():
     return Response(generate_output(), content_type="text/event-stream")
 
 
+def _ensure_csv_schema():
+    """Rewrite results.csv with the current header if it was written by an older version."""
+    if not os.path.exists(RESULTS_CSV):
+        return
+    with open(RESULTS_CSV, newline="") as f:
+        reader = csv.reader(f)
+        header = next(reader, None)
+        old_rows = list(reader)
+    if header == CSV_FIELDS:
+        return
+    with open(RESULTS_CSV, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=CSV_FIELDS)
+        writer.writeheader()
+        for old_row in old_rows:
+            mapped = dict(zip(header or [], old_row))
+            writer.writerow({field: mapped.get(field, "") for field in CSV_FIELDS})
+
+
 def _record_result(test):
     """Parse the finished test's output, then write the summary CSV row and raw log."""
     os.makedirs(RESULTS_DIR, exist_ok=True)
     os.makedirs(LOGS_DIR, exist_ok=True)
+    _ensure_csv_schema()
 
     params = test.params
     now = datetime.now()
     safe_target = re.sub(r"[^A-Za-z0-9_.-]", "_", params["target"])
-    log_name = f"{now.strftime('%Y%m%d_%H%M%S')}_{params['protocol']}_{params['mode']}_{safe_target}.log"
+    safe_name = re.sub(r"[^A-Za-z0-9_.-]", "_", params["test_name"])
+    name_suffix = f"_{safe_name}" if safe_name else ""
+    log_name = f"{now.strftime('%Y%m%d_%H%M%S')}_{params['protocol']}_{params['mode']}_{safe_target}{name_suffix}.log"
 
     try:
         with open(os.path.join(LOGS_DIR, log_name), "w") as f:
@@ -291,6 +314,7 @@ def _record_result(test):
 
     row = {
         "timestamp": now.strftime("%Y-%m-%d %H:%M:%S"),
+        "test_name": params["test_name"],
         "target": params["target"],
         "port": params["port"],
         "protocol": params["protocol"],

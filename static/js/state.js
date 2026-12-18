@@ -1,5 +1,6 @@
 const state = {
   ip: '',
+  testName: '',
   port: '5201',
   streams: '8',
   bandwidth: '0',
@@ -19,6 +20,13 @@ export default {
   },
   set ip(value) {
     state.ip = value;
+  },
+
+  get testName() {
+    return state.testName;
+  },
+  set testName(value) {
+    state.testName = value;
   },
 
   get port() {
