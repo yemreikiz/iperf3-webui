@@ -37,7 +37,19 @@ function renderHistory(results) {
         const limit = result.bandwidth_limit ? `${result.bandwidth_limit}/stream` : '--';
 
         addCell(row, result.timestamp);
-        addCell(row, result.test_name || '--');
+        // Named runs link to their generated analysis report.
+        const nameCell = document.createElement('td');
+        if (result.test_name) {
+            const link = document.createElement('a');
+            link.href = '/report?scenario=' + encodeURIComponent(result.scenario || result.test_name);
+            link.target = '_blank';
+            link.className = 'history-report-link';
+            link.textContent = result.test_name;
+            nameCell.appendChild(link);
+        } else {
+            nameCell.textContent = '--';
+        }
+        row.appendChild(nameCell);
         addCell(row, result.target);
         addCell(row, type);
         addCell(row, result.streams);

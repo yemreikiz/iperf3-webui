@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y iperf3
 COPY images ./images
 COPY static ./static
 COPY templates ./templates
-COPY app.py .
+COPY app.py report.py .
 
 COPY requirements.txt .
 COPY env.yaml .

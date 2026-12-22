@@ -121,8 +121,9 @@
 
             <div class="card">
                 <div class="field">
-                    <label for="test-name">Test Name <span class="hint">(optional — labels this run in Test History)</span></label>
-                    <input type="text" id="test-name" maxlength="60" placeholder="e.g. Office Wi-Fi, 5GHz">
+                    <label for="test-name">Test Name <span class="hint">(optional — labels this run and its log folder)</span></label>
+                    <input type="text" id="test-name" maxlength="60" list="scenario-options" placeholder="e.g. Office Wi-Fi, 5GHz" autocomplete="off">
+                    <datalist id="scenario-options"></datalist>
                 </div>
                 <div class="input-group">
                     <div class="input-wrapper">
@@ -226,8 +227,16 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
                 </svg>
                 Test History
+                <a id="generateReportBtn" class="history-export" href="/report" target="_blank">Generate Report</a>
                 <a id="exportHistory" class="history-export" href="/results/export" download>Download CSV</a>
             </h2>
+            <div class="scenario-picker" id="scenario-picker" style="display: none;">
+                <div class="scenario-picker-header">
+                    <span class="hint">Select scenarios (log folders) to include in the report — none selected means all runs:</span>
+                    <label class="scenario-all"><input type="checkbox" id="scenario-all"> All</label>
+                </div>
+                <div id="scenario-list" class="scenario-list"></div>
+            </div>
             <div class="table-container history-container">
                 <table id="historyTable">
                     <thead>

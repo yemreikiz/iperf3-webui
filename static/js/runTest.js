@@ -1,6 +1,7 @@
 import state from './state.js';
 import { initGauge, updateGauge } from './gauge.js';
 import { loadHistory } from './history.js';
+import { loadScenarios } from './reports.js';
 
 const runBtn = document.getElementById('runBtn');
 const stopBtn = document.getElementById('stopBtn');
@@ -36,6 +37,7 @@ function startStreaming() {
             setRunning(false);
             eventSource.close();
             loadHistory();
+            loadScenarios();
             return;
         }
 

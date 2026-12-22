@@ -2,6 +2,7 @@ import csv
 import os
 import queue
 import re
+import shutil
 import subprocess
 import threading
 import time
@@ -11,15 +12,17 @@ import requests
 import yaml
 from flask import Flask, Response, jsonify, render_template, request, send_file
 
+import report as report_gen
+
 app = Flask(__name__)
 
 RESULTS_DIR = "results"
 LOGS_DIR = "logs"
 RESULTS_CSV = os.path.join(RESULTS_DIR, "results.csv")
 CSV_FIELDS = [
-    "timestamp", "test_name", "target", "port", "protocol", "mode", "streams",
-    "duration_s", "bandwidth_limit", "avg_mbps", "max_mbps", "receiver_mbps",
-    "jitter_ms", "lost_datagrams", "status", "error", "log_file",
+    "timestamp", "test_name", "scenario", "target", "port", "protocol", "mode",
+    "streams", "duration_s", "bandwidth_limit", "avg_mbps", "max_mbps",
+    "receiver_mbps", "jitter_ms", "lost_datagrams", "status", "error", "log_file",
 ]
 
 bandwidth_pattern = r"(\d+\.\d+|\d+) (K|M|G)bits/sec"
@@ -284,6 +287,10 @@ def stream_iperf():
     return Response(generate_output(), content_type="text/event-stream")
 
 
+def _sanitize_name(name):
+    return re.sub(r"[^A-Za-z0-9_.-]", "_", name)
+
+
 def _ensure_csv_schema():
     """Rewrite results.csv with the current header if it was written by an older version."""
     if not os.path.exists(RESULTS_CSV):
@@ -299,7 +306,43 @@ def _ensure_csv_schema():
         writer.writeheader()
         for old_row in old_rows:
             mapped = dict(zip(header or [], old_row))
+            if not mapped.get("scenario"):
+                # Older rows predate scenario folders; derive from the test name.
+                mapped["scenario"] = _sanitize_name(mapped.get("test_name") or "") or "unnamed"
             writer.writerow({field: mapped.get(field, "") for field in CSV_FIELDS})
+
+
+def _migrate_flat_logs():
+    """One-time move of flat logs/ files into logs/<scenario>/ subfolders.
+
+    Uses results.csv as the source of truth for which scenario each log
+    belongs to; logs not referenced by the CSV are left in place.
+    """
+    if not os.path.exists(RESULTS_CSV):
+        return
+    with open(RESULTS_CSV, newline="") as f:
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames or []
+        rows = list(reader)
+    moved = False
+    for row in rows:
+        log_file = (row.get("log_file") or "").strip()
+        if not log_file or "/" in log_file or os.sep in log_file:
+            continue  # already scenario-qualified (or empty)
+        src = os.path.join(LOGS_DIR, log_file)
+        if not os.path.exists(src):
+            continue
+        scenario = row.get("scenario") or _sanitize_name(row.get("test_name") or "") or "unnamed"
+        dst_dir = os.path.join(LOGS_DIR, scenario)
+        os.makedirs(dst_dir, exist_ok=True)
+        shutil.move(src, os.path.join(dst_dir, log_file))
+        row["log_file"] = f"{scenario}/{log_file}"
+        moved = True
+    if moved:
+        with open(RESULTS_CSV, "w", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=CSV_FIELDS, extrasaction="ignore", restval="")
+            writer.writeheader()
+            writer.writerows(rows)
 
 
 def _record_result(test):
@@ -310,17 +353,21 @@ def _record_result(test):
 
     params = test.params
     now = datetime.now()
-    safe_target = re.sub(r"[^A-Za-z0-9_.-]", "_", params["target"])
-    safe_name = re.sub(r"[^A-Za-z0-9_.-]", "_", params["test_name"])
+    safe_target = _sanitize_name(params["target"])
+    safe_name = _sanitize_name(params["test_name"])
+    scenario = safe_name or "unnamed"
     name_suffix = f"_{safe_name}" if safe_name else ""
     log_name = f"{now.strftime('%Y%m%d_%H%M%S')}_{params['protocol']}_{params['mode']}_{safe_target}{name_suffix}.log"
 
     try:
-        with open(os.path.join(LOGS_DIR, log_name), "w") as f:
+        log_dir = os.path.join(LOGS_DIR, scenario)
+        os.makedirs(log_dir, exist_ok=True)
+        with open(os.path.join(log_dir, log_name), "w") as f:
             f.write("# command: " + " ".join(test.command) + "\n")
             f.write("\n".join(test.raw_lines) + "\n")
+        log_ref = f"{scenario}/{log_name}"
     except OSError:
-        log_name = ""
+        log_ref = ""
 
     receiver_rates = []
     interval_rates = []
@@ -366,6 +413,7 @@ def _record_result(test):
     row = {
         "timestamp": now.strftime("%Y-%m-%d %H:%M:%S"),
         "test_name": params["test_name"],
+        "scenario": scenario,
         "target": params["target"],
         "port": params["port"],
         "protocol": params["protocol"],
@@ -380,7 +428,7 @@ def _record_result(test):
         "lost_datagrams": lost,
         "status": status,
         "error": error_line,
-        "log_file": log_name,
+        "log_file": log_ref,
     }
 
     write_header = not os.path.exists(RESULTS_CSV) or os.path.getsize(RESULTS_CSV) == 0
@@ -400,6 +448,35 @@ def get_results():
             results = list(csv.DictReader(f))
     results.reverse()
     return jsonify({"results": results[:limit]}), 200
+
+
+@app.route("/report", methods=["GET"])
+def generate_report():
+    scenarios = [s.strip() for s in request.args.getlist("scenario") if s.strip()]
+    if not scenarios:
+        # Legacy links from before scenario folders used the raw test name.
+        legacy_name = (request.args.get("name") or "").strip()
+        if legacy_name:
+            scenarios = [_sanitize_name(legacy_name)]
+    runs = report_gen.load_runs(scenarios or None)
+    if not scenarios:
+        label = "All Runs"
+    elif len(scenarios) == 1:
+        label = scenarios[0]
+    else:
+        label = f"{len(scenarios)} scenarios"
+    return render_template(
+        "report.html",
+        runs=runs,
+        run_label=", ".join(scenarios),
+        title=f"Throughput Report — {label}",
+        generated_at=datetime.now().strftime("%Y-%m-%d %H:%M"),
+    )
+
+
+@app.route("/scenarios", methods=["GET"])
+def list_scenarios():
+    return jsonify({"scenarios": report_gen.scenarios_summary()}), 200
 
 
 @app.route("/results/export", methods=["GET"])
@@ -440,5 +517,7 @@ def iperf_version():
     return jsonify({"version": version}), 200
 
 if __name__ == "__main__":
+    _ensure_csv_schema()
+    _migrate_flat_logs()
     debug_mode = os.environ.get("FLASK_DEBUG", "false").lower() in ["true", "1", "t"]
     app.run(host="0.0.0.0", port=5000, debug=debug_mode)

@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<style>
+  :root{
+    --bg:#f8fafc; --card:#ffffff; --ink:#0f172a; --muted:#64748b; --faint:#94a3b8;
+    --line:#e2e8f0; --dl:#1d4ed8; --ul:#b45309; --ok:#166534; --bad:#be123c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 60px;}
+  header{margin-bottom:22px}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:-.02em}
+  .sub{color:var(--muted);font-size:14px;margin-bottom:12px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{background:var(--card);border:1px solid var(--line);border-radius:999px;
+        padding:4px 12px;font-size:12.5px;color:var(--muted)}
+  .chip b{color:var(--ink);font-weight:600}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:18px 0 8px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .kpi .v{font-size:22px;font-weight:700;letter-spacing:-.02em}
+  .kpi .l{font-size:12px;color:var(--muted);margin-top:2px}
+  .kpi .d{font-size:11.5px;color:var(--faint);margin-top:4px}
+  .kpi.dl .v{color:var(--dl)} .kpi.ul .v{color:var(--ul)}
+  section{background:var(--card);border:1px solid var(--line);border-radius:14px;
+          padding:20px 22px;margin-top:20px}
+  h2{font-size:18px;margin:0 0 4px;letter-spacing:-.01em}
+  .desc{font-size:13.5px;color:var(--muted);margin:0 0 14px;max-width:70ch}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:var(--muted);margin:0 0 10px}
+  .legend .item{display:flex;align-items:center;gap:6px}
+  .swatch{width:12px;height:12px;border-radius:3px;display:inline-block}
+  .grid{display:grid;gap:14px}
+  .grid.c2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+  .grid.c3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+  .panel{border:1px solid var(--line);border-radius:10px;padding:12px 12px 8px;background:#fff}
+  .panel h3{font-size:13.5px;margin:0 0 2px}
+  .panel .pd{font-size:11.5px;color:var(--muted);margin:0 0 6px}
+  .chart{width:100%;overflow-x:auto}
+  .chart svg{display:block;max-width:100%;height:auto}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  th{color:var(--muted);font-weight:600;text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:6px 10px;border-bottom:1px solid #f1f5f9;white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .tbl-scroll{overflow-x:auto}
+  details{margin-top:10px}
+  summary{cursor:pointer;font-size:13.5px;color:var(--dl);font-weight:600}
+  .note{font-size:12.5px;color:var(--muted);background:#f8fafc;border:1px solid var(--line);
+        border-radius:10px;padding:10px 14px;margin-top:14px}
+  .tag{display:inline-block;font-size:11px;font-weight:600;border-radius:5px;padding:1px 7px;margin-left:6px;vertical-align:1px}
+  .tag.dl{background:#eff6ff;color:var(--dl)} .tag.ul{background:#fff7ed;color:var(--ul)}
+  .save-btn{float:right;border:1px solid var(--line);background:var(--card);color:var(--ink);
+            font:600 12.5px/1 inherit;border-radius:8px;padding:8px 14px;cursor:pointer}
+  .save-btn:hover{border-color:var(--dl);color:var(--dl)}
+  footer{color:var(--faint);font-size:12px;margin-top:26px;text-align:center}
+  #tip{position:fixed;pointer-events:none;background:#0f172a;color:#fff;font-size:11.5px;
+       line-height:1.45;padding:7px 10px;border-radius:7px;opacity:0;transition:opacity .1s;z-index:10;max-width:240px}
+  svg text{font-family:inherit}
+</style>
+</head>
+<body>
+<div id="tip"></div>
+<div class="wrap">
+<header>
+  <button class="save-btn" onclick="saveReport()">Save HTML</button>
+  <h1>{{ title }}</h1>
+  <div class="sub">iperf3 network performance tests · generated {{ generated_at }}</div>
+  <div class="chips" id="chips"></div>
+</header>
+
+<div class="cards" id="kpis"></div>
+
+<section id="sec-timeline">
+  <h2>Session timeline — delivered throughput</h2>
+  <p class="desc">Every run plotted at its start time. Plotted value is the <b>receiver-measured</b> throughput
+  (what the link actually delivered). UDP runs are grouped by offered target rate shown in the tooltip;
+  TCP runs by stream count.</p>
+  <div class="legend">
+    <span class="item"><span class="swatch" style="background:var(--dl)"></span>Download ●</span>
+    <span class="item"><span class="swatch" style="background:var(--ul)"></span>Upload ■</span>
+    <span class="item">◇ TCP · ● ■ UDP</span>
+    <span class="item" style="color:var(--faint)">dashed grey = UDP offered target rate</span>
+  </div>
+  <div class="chart" id="c-timeline"></div>
+</section>
+
+<section id="sec-udp-dl">
+  <h2>UDP download — by offered rate <span class="tag dl">DL</span></h2>
+  <p class="desc">Bars show mean delivered throughput with min–max range per offered rate;
+  the dashed line marks the offered target.</p>
+  <div class="chart" id="c-dl-bars"></div>
+  <h3 style="font-size:14px;margin:18px 0 8px">Per-second throughput within each run</h3>
+  <div class="grid c3" id="c-dl-curves"></div>
+  <div class="note" id="dl-note"></div>
+</section>
+
+<section id="sec-udp-ul">
+  <h2>UDP upload — by offered rate <span class="tag ul">UL</span></h2>
+  <p class="desc">The sender emits at the offered rate; each bar shows what the receiver actually got,
+  with the datagram loss for that run labelled.</p>
+  <div class="chart" id="c-ul-bars"></div>
+  <div class="grid c2" id="c-ul-curves" style="margin-top:14px"></div>
+  <div class="note" id="ul-note"></div>
+</section>
+
+<section id="sec-tcp">
+  <h2>TCP — download &amp; upload</h2>
+  <p class="desc">TCP runs use the kernel's congestion control (no offered-rate limit). Sender average vs
+  receiver-delivered average per configuration; multi-stream runs show the [SUM] curve.</p>
+  <div class="chart" id="c-tcp-bars"></div>
+  <div class="grid c2" id="c-tcp-curves" style="margin-top:14px"></div>
+</section>
+
+<section id="sec-quality">
+  <h2>Link quality — jitter &amp; loss</h2>
+  <p class="desc">Aggregated per offered-rate group.</p>
+  <div class="tbl-scroll"><table id="t-quality"></table></div>
+</section>
+
+<section id="sec-all">
+  <h2>All runs</h2>
+  <details>
+    <summary id="all-summary">Show run detail table</summary>
+    <div class="tbl-scroll" style="margin-top:10px"><table id="t-all"></table></div>
+  </details>
+  <div class="note" id="scope-note"></div>
+</section>
+
+<footer>Generated by iperf3-webui · results/results.csv + logs/</footer>
+</div>
+
+<script>
+const DATA = {{ runs|tojson }};
+const RUN_LABEL = {{ run_label|tojson }};
+
+const C = {dl:'#1d4ed8', ul:'#b45309', grid:'#e2e8f0', axis:'#94a3b8', muted:'#64748b',
+           ref:'#94a3b8', fillDl:'#dbeafe', fillUl:'#ffedd5'};
+const $ = id => document.getElementById(id);
+const tip = $('tip');
+function hover(el, html){
+  el.addEventListener('mousemove', e=>{
+    tip.innerHTML = html; tip.style.opacity = 1;
+    const x = Math.min(e.clientX+14, innerWidth - tip.offsetWidth - 8);
+    tip.style.left = x+'px'; tip.style.top = (e.clientY+12)+'px';
+  });
+  el.addEventListener('mouseleave', ()=> tip.style.opacity = 0);
+}
+function saveReport(){
+  const blob = new Blob(['<!doctype html>\n'+document.documentElement.outerHTML], {type:'text/html'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = document.title.replace(/[^\w.-]+/g, '_') + '.html';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+const fmt = (v,d=1)=> v==null?'—':Number(v).toFixed(d);
+const delivered = r => r.receiver_mbps ?? r.avg_mbps;
+const offeredOf = r => r.limit ? parseFloat(r.limit) : null;
+const avg = (arr,f)=>arr.length?arr.reduce((s,r)=>s+f(r),0)/arr.length:null;
+const limitsOf = arr => [...new Set(arr.map(r=>r.limit).filter(l=>l!==''&&l!=null))]
+  .sort((a,b)=>parseFloat(a)-parseFloat(b));
+
+/* time handling: wall-clock labels when everything happened the same day,
+   elapsed-time labels otherwise */
+const parseT = s => Date.parse(s.replace(' ', 'T'));
+const times = DATA.map(r=>parseT(r.time)).filter(t=>!isNaN(t));
+const t0 = Math.min(...times), t1 = Math.max(...times);
+const spanSec = Math.max((t1-t0)/1000, 1);
+const sameDay = new Set(DATA.map(r=>r.time.slice(0,10))).size <= 1;
+const tSec = r => (parseT(r.time)-t0)/1000;
+const tLbl = r => sameDay ? r.time.slice(11,16) : r.time.slice(5,16);
+function tAxisLbl(v){
+  if (sameDay){
+    const d = new Date(t0 + v*1000);
+    return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  }
+  return spanSec < 7200 ? '+'+Math.round(v/60)+'m' : '+'+Math.round(v/3600)+'h';
+}
+function xStep(){
+  for (const s of [60,300,600,1800,3600,7200,21600,86400]) if (spanSec/s <= 10) return s;
+  return 604800;
+}
+
+function mkSvg(w,h){
+  const NS='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('viewBox',`0 0 ${w} ${h}`); svg.setAttribute('width',w); svg.setAttribute('height',h);
+  svg.style.maxWidth='100%'; svg.style.height='auto';
+  return svg;
+}
+function el(tag,attrs,parent){
+  const NS='http://www.w3.org/2000/svg';
+  const n=document.createElementNS(NS,tag);
+  for(const k in attrs) n.setAttribute(k,attrs[k]);
+  if(parent) parent.appendChild(n);
+  return n;
+}
+function axes(svg,box,xmax,ymax,xTicks,yTicks,xFmt,yFmt){
+  const {x,y,w,h}=box;
+  yTicks.forEach(v=>{
+    const yy=y+h-(v/ymax)*h;
+    el('line',{x1:x,y1:yy,x2:x+w,y2:yy,stroke:C.grid,'stroke-width':1},svg);
+    el('text',{x:x-8,y:yy+4,'text-anchor':'end','font-size':11,fill:C.muted},svg).textContent=yFmt(v);
+  });
+  xTicks.forEach(v=>{
+    const xx=x+(v/xmax)*w;
+    el('line',{x1:xx,y1:y,x2:xx,y2:y+h,stroke:C.grid,'stroke-width':1},svg);
+    el('text',{x:xx,y:y+h+16,'text-anchor':'middle','font-size':11,fill:C.muted},svg).textContent=xFmt(v);
+  });
+  el('line',{x1:x,y1:y+h,x2:x+w,y2:y+h,stroke:C.axis,'stroke-width':1},svg);
+  el('line',{x1:x,y1:y,x2:x,y2:y+h,stroke:C.axis,'stroke-width':1},svg);
+}
+const niceMax = v => { if(!(v>0)) return 1; const p=Math.pow(10,Math.floor(Math.log10(v))); const m=v/p;
+  return (m<=1?1:m<=1.5?1.5:m<=2?2:m<=3?3:m<=4?4:m<=5?5:m<=6?6:m<=8?8:10)*p; };
+const yTicksFor = ymax => {
+  if(!(ymax>0)) return [0];
+  const out=[]; const step=niceMax(ymax/6);
+  for(let v=0;v<=ymax+1e-9;v+=step) out.push(Math.round(v*100)/100);
+  return out;
+};
+
+/* ---------- data splits ---------- */
+const udp = DATA.filter(r=>r.protocol==='udp');
+const tcp = DATA.filter(r=>r.protocol==='tcp');
+const udpDl = udp.filter(r=>r.mode==='download');
+const udpUl = udp.filter(r=>r.mode==='upload');
+
+if (!DATA.length){
+  document.querySelectorAll('section, .cards').forEach(s=>s.style.display='none');
+  $('chips').innerHTML = '<span class="chip">No runs match this report.</span>';
+} else {
+  main();
+}
+
+function main(){
+/* ---------- header chips ---------- */
+const targets = [...new Set(DATA.map(r=>r.target).filter(Boolean))];
+const okN = DATA.filter(r=>r.status==='ok').length;
+const stoppedN = DATA.filter(r=>r.status==='stopped').length;
+const errN = DATA.filter(r=>r.status==='error').length;
+let chips = '';
+if (RUN_LABEL) chips += `<span class="chip">Run label <b>${RUN_LABEL}</b></span>`;
+if (targets.length) chips += `<span class="chip">Target <b>${targets.join(', ')}</b></span>`;
+chips += `<span class="chip">Window <b>${tLbl(DATA[0])} – ${tLbl(DATA[DATA.length-1])}</b></span>`;
+chips += `<span class="chip"><b>${DATA.length}</b> run${DATA.length>1?'s':''}` +
+  (errN||stoppedN ? ` · ${okN} ok${stoppedN?` · ${stoppedN} stopped`:''}${errN?` · ${errN} error`:''}` : ' successful') + '</span>';
+$('chips').innerHTML = chips;
+
+/* ---------- KPIs ---------- */
+const best = arr => arr.reduce((a,b)=>delivered(b)>delivered(a)?b:a);
+const jitMax = udp.length ? Math.max(...udp.map(r=>r.jitter_ms||0)) : null;
+const kpis = [];
+if (udpDl.length){
+  const b = best(udpDl);
+  kpis.push({v:fmt(delivered(b))+' Mbps', l:'Best UDP download', d:'at '+tLbl(b)+(b.limit?' · offered '+b.limit:''), cls:'dl'});
+}
+if (udpUl.length){
+  const b = best(udpUl);
+  kpis.push({v:fmt(delivered(b))+' Mbps', l:'Best UDP upload', d:'at '+tLbl(b)+(b.limit?' · offered '+b.limit:''), cls:'ul'});
+}
+if (tcp.length){
+  const b = best(tcp);
+  kpis.push({v:fmt(delivered(b))+' Mbps', l:'Best TCP delivered', d:'at '+tLbl(b)+' · '+b.mode+' '+b.streams+'× stream'});
+}
+if (jitMax!=null) kpis.push({v:fmt(jitMax,2)+' ms', l:'Max UDP jitter', d:udp.length+' UDP run'+(udp.length>1?'s':'')});
+kpis.push({v:DATA.length, l:'Total runs', d:okN+' ok'+(stoppedN?` · ${stoppedN} stopped`:'')+(errN?` · ${errN} error`:'')});
+$('kpis').innerHTML = kpis.map(k=>
+  `<div class="kpi ${k.cls||''}"><div class="v">${k.v}</div><div class="l">${k.l}</div><div class="d">${k.d||''}</div></div>`).join('');
+
+/* ---------- 1. session timeline ---------- */
+(function(){
+  $('c-timeline').innerHTML = '';
+  const W=1000,H=340,box={x:52,y:16,w:W-80,h:H-56};
+  const svg=mkSvg(W,H); $('c-timeline').appendChild(svg);
+  const runs=DATA.slice();
+  const ymax=niceMax(Math.max(...runs.map(delivered).filter(v=>v!=null))*1.15);
+  const X=r=>box.x+(tSec(r)/spanSec)*box.w;
+  const Y=v=>box.y+box.h-(v/ymax)*box.h;
+  const step=xStep();
+  const xticks=[]; for(let t=0;t<=spanSec;t+=step) xticks.push(t);
+  axes(svg,box,spanSec,ymax,xticks,yTicksFor(ymax),tAxisLbl,v=>v);
+  el('text',{x:14,y:box.y+box.h/2,'font-size':11,fill:C.muted,transform:`rotate(-90 14 ${box.y+box.h/2})`,'text-anchor':'middle'},svg).textContent='Mbps (delivered)';
+  // offered-rate reference dashes per multi-run UDP group
+  const groups=[...new Set(udp.map(r=>r.limit))];
+  groups.forEach(g=>{
+    const off=parseFloat(g), rs=udp.filter(r=>r.limit===g);
+    const x1=X(rs[0]), x2=X(rs[rs.length-1]);
+    if(off<=ymax && rs.length>1){
+      el('line',{x1,x2,y1:Y(off),y2:Y(off),stroke:C.ref,'stroke-width':1,'stroke-dasharray':'4 4'},svg);
+      el('text',{x:(x1+x2)/2,y:Y(off)-5,'text-anchor':'middle','font-size':10.5,fill:C.ref},svg).textContent=g+' offered';
+    }
+  });
+  runs.forEach(r=>{
+    const x=X(r), y=Y(delivered(r));
+    const col = r.mode==='download'?C.dl:C.ul;
+    const isTcp = r.protocol==='tcp';
+    const g=el('g',{cursor:'default'},svg);
+    if(isTcp){
+      el('path',{d:`M ${x} ${y-6} L ${x+6} ${y} L ${x} ${y+6} L ${x-6} ${y} Z`,fill:'#fff',stroke:col,'stroke-width':2},g);
+    } else if(r.mode==='download'){
+      el('circle',{cx:x,cy:y,r:4.5,fill:col,'fill-opacity':.85},g);
+    } else {
+      el('rect',{x:x-4.5,y:y-4.5,width:9,height:9,fill:'#fff',stroke:col,'stroke-width':2},g);
+    }
+    hover(g,`<b>${r.protocol.toUpperCase()} ${r.mode}</b> · ${tLbl(r)}<br>`+
+      `delivered: <b>${fmt(delivered(r))} Mbps</b><br>`+
+      (r.limit?`offered: ${r.limit}<br>`:'')+
+      (r.protocol==='udp'?`jitter: ${fmt(r.jitter_ms,2)} ms · lost: ${r.lost??0}<br>`:(r.streams>1?`streams: ${r.streams}<br>`:''))+
+      `sender avg: ${fmt(r.avg_mbps)} Mbps`);
+  });
+})();
+
+/* ---------- 2. UDP download bars + curves ---------- */
+const dlOrder = limitsOf(udpDl);
+if (!udpDl.length){
+  $('sec-udp-dl').style.display='none';
+} else {
+(function(){
+  $('c-dl-bars').innerHTML = '';
+  const data=dlOrder.map(g=>{
+    const rs=udpDl.filter(r=>r.limit===g);
+    const vals=rs.map(delivered).filter(v=>v!=null);
+    return {g,n:rs.length,avg:avg(rs,delivered),min:Math.min(...vals),max:Math.max(...vals),
+            off:parseFloat(g), jit:avg(rs,r=>r.jitter_ms||0), lost:rs.reduce((s,r)=>s+(r.lost||0),0)};
+  });
+  const W=1000,H=300,box={x:52,y:20,w:W-80,h:H-70};
+  const svg=mkSvg(W,H); $('c-dl-bars').appendChild(svg);
+  const ymax=niceMax(Math.max(...data.map(d=>Math.max(d.off, d.max||0)), 1)*1.1);
+  const bw=box.w/data.length;
+  axes(svg,box,data.length*100,ymax,dlOrder.map((_,i)=>i*100+50),yTicksFor(ymax),()=>'',v=>v);
+  data.forEach((d,i)=>{
+    const cx=box.x+bw*i+bw/2;
+    const y=v=>box.y+box.h-(v/ymax)*box.h;
+    el('line',{x1:cx,y1:y(d.min),x2:cx,y2:y(d.max),stroke:'#475569','stroke-width':1.5},svg);
+    el('line',{x1:cx-10,y1:y(d.min),x2:cx+10,y2:y(d.min),stroke:'#475569','stroke-width':1.5},svg);
+    el('line',{x1:cx-10,y1:y(d.max),x2:cx+10,y2:y(d.max),stroke:'#475569','stroke-width':1.5},svg);
+    const g=el('g',{},svg);
+    el('rect',{x:cx-bw*0.28,y:y(d.avg),width:bw*0.56,height:box.h+box.y-y(d.avg),rx:4,fill:C.dl,'fill-opacity':.85},g);
+    el('text',{x:cx,y:y(d.avg)-18,'text-anchor':'middle','font-size':12.5,'font-weight':700,fill:C.dl},svg).textContent=fmt(d.avg);
+    el('line',{x1:cx-bw*0.42,x2:cx+bw*0.42,y1:y(d.off),y2:y(d.off),stroke:C.ref,'stroke-width':1.5,'stroke-dasharray':'5 4'},svg);
+    el('text',{x:cx,y:box.h+box.y+18,'text-anchor':'middle','font-size':12.5,'font-weight':600,fill:'#0f172a'},svg).textContent=d.g;
+    el('text',{x:cx,y:box.h+box.y+34,'text-anchor':'middle','font-size':11,fill:C.muted},svg).textContent=d.n+' run'+(d.n>1?'s':'');
+    hover(g,`<b>Target ${d.g}</b> · ${d.n} runs<br>mean delivered: <b>${fmt(d.avg)} Mbps</b><br>`+
+      `range: ${fmt(d.min)} – ${fmt(d.max)} Mbps<br>mean jitter: ${fmt(d.jit,2)} ms · datagrams lost: ${d.lost}`);
+  });
+})();
+
+/* per-group interval curve small multiples */
+(function(){
+  const host=$('c-dl-curves');
+  host.innerHTML = '';
+  dlOrder.forEach(g=>{
+    const rs=udpDl.filter(r=>r.limit===g && r.intervals && r.intervals.length);
+    if(!rs.length) return;
+    const all=udpDl.filter(r=>r.limit===g);
+    const panel=document.createElement('div'); panel.className='panel';
+    panel.innerHTML=`<h3>Offered ${g} <span style="color:var(--muted);font-weight:400">· ${all.length} run${all.length>1?'s':''}</span></h3>
+      <p class="pd">mean ${fmt(avg(all,delivered))} Mbps delivered · jitter ≤ ${fmt(Math.max(...all.map(r=>r.jitter_ms||0)),2)} ms</p>`;
+    host.appendChild(panel);
+    const W=280,H=170,box={x:34,y:8,w:W-44,h:H-32};
+    const svg=mkSvg(W,H);
+    const cd=document.createElement('div'); cd.className='chart'; panel.appendChild(cd); cd.appendChild(svg);
+    const ymax=niceMax(Math.max(...rs.flatMap(r=>r.intervals.map(i=>i.mbps)))*1.1);
+    const xmax=Math.max(...rs.flatMap(r=>r.intervals.map(i=>i.t)));
+    const X=t=>box.x+(t/xmax)*box.w, Y=v=>box.y+box.h-(v/ymax)*box.h;
+    axes(svg,box,xmax,ymax,[0.25,0.5,0.75,1].map(f=>xmax*f).filter(v=>v<=xmax),[0,ymax/2,ymax],
+      v=>Math.round(v)+'s',v=>Math.round(v));
+    el('line',{x1:box.x,x2:box.x+box.w,y1:Y(parseFloat(g)),y2:Y(parseFloat(g)),stroke:C.ref,'stroke-dasharray':'4 4','stroke-width':1.2},svg);
+    // mean curve over runs sharing the first run's interval grid
+    const n=rs[0].intervals.length;
+    const sameGrid=rs.filter(r=>r.intervals.length===n);
+    const mean=[]; for(let i=0;i<n;i++) mean.push(avg(sameGrid,r=>r.intervals[i].mbps));
+    rs.forEach(r=>{
+      const pts=r.intervals.map(iv=>`${X(iv.t)},${Y(iv.mbps)}`).join(' ');
+      el('polyline',{points:pts,fill:'none',stroke:C.dl,'stroke-opacity':.22,'stroke-width':1.2},svg);
+    });
+    if(sameGrid.length) el('polyline',{points:mean.map((v,i)=>`${X(sameGrid[0].intervals[i].t)},${Y(v)}`).join(' '),
+      fill:'none',stroke:C.dl,'stroke-width':2.5},svg);
+  });
+  // auto-note: detect where delivered throughput stops tracking the offer
+  if (dlOrder.length >= 2){
+    const means=dlOrder.map(g=>{
+      const rs=udpDl.filter(r=>r.limit===g);
+      return {g, off:parseFloat(g), mean:avg(rs,delivered)};
+    });
+    const fullyDelivered=means.filter(m=>m.mean>=0.95*m.off);
+    const satOffer=fullyDelivered.length?Math.max(...fullyDelivered.map(m=>m.off)):null;
+    const above=means.filter(m=>satOffer!=null&&m.off>satOffer);
+    if (above.length){
+      const plateau=Math.max(...above.map(m=>m.mean));
+      $('dl-note').innerHTML='<b>Reading:</b> offers up to '+satOffer+' were delivered (near) in full. Above that, '+
+        'delivered throughput plateaus at ≈'+fmt(plateau,0)+' Mbit/s — the bottleneck is the link, not the offered rate.';
+    }
+  }
+})();
+}
+
+/* ---------- 3. UDP upload ---------- */
+const ulOrder = limitsOf(udpUl);
+if (!udpUl.length){
+  $('sec-udp-ul').style.display='none';
+} else {
+(function(){
+  $('c-ul-bars').innerHTML = '';
+  const W=1000,H=300,box={x:52,y:20,w:W-80,h:H-70};
+  const svg=mkSvg(W,H); $('c-ul-bars').appendChild(svg);
+  const runs=udpUl;
+  const ymax=niceMax(Math.max(...runs.map(r=>Math.max(offeredOf(r)||0, delivered(r)||0)))*1.1);
+  const bw=box.w/runs.length;
+  const X=i=>box.x+bw*i+bw/2;
+  const Y=v=>box.y+box.h-(v/ymax)*box.h;
+  axes(svg,box,runs.length*100,ymax,runs.map((_,i)=>i*100+50),yTicksFor(ymax),()=>'',v=>v);
+  runs.forEach((r,i)=>{
+    const cx=X(i), off=offeredOf(r), dlv=delivered(r);
+    const g=el('g',{},svg);
+    if(off!=null){
+      el('rect',{x:cx-bw*0.34,y:Y(off),width:bw*0.68,height:box.y+box.h-Y(off),rx:4,fill:C.fillUl},g);
+      el('line',{x1:cx-bw*0.4,x2:cx+bw*0.4,y1:Y(off),y2:Y(off),stroke:C.ul,'stroke-width':1.5,'stroke-dasharray':'4 3'},svg);
+    }
+    el('rect',{x:cx-bw*0.22,y:Y(dlv),width:bw*0.44,height:box.y+box.h-Y(dlv),rx:3,fill:C.ul},g);
+    el('text',{x:cx,y:box.h+box.y+16,'text-anchor':'middle','font-size':10.5,fill:C.muted},svg).textContent=tLbl(r);
+    el('text',{x:cx,y:box.h+box.y+30,'text-anchor':'middle','font-size':10,fill:(r.lost||0)>1000?'var(--bad)':C.muted},svg).textContent=(r.lost||0)+' lost';
+    hover(g,`<b>UDP upload · ${tLbl(r)}</b><br>`+(off!=null?`offered: ${r.limit} · `:'')+`delivered: <b>${fmt(dlv)} Mbps</b><br>`+
+      `datagrams lost: ${r.lost||0} · jitter ${fmt(r.jitter_ms,2)} ms`);
+  });
+  el('text',{x:box.x,y:12,'font-size':11,fill:C.muted},svg).textContent='light bar = offered rate · dark bar = delivered (receiver)';
+})();
+
+/* per-offered-rate delivered-vs-offered panels */
+(function(){
+  const host=$('c-ul-curves');
+  host.innerHTML = '';
+  ulOrder.forEach(g=>{
+    const rs=udpUl.filter(r=>r.limit===g);
+    if(!rs.length) return;
+    const panel=document.createElement('div'); panel.className='panel';
+    panel.innerHTML=`<h3>Offered ${g} <span style="color:var(--muted);font-weight:400">· ${rs.length} run${rs.length>1?'s':''}</span></h3>
+      <p class="pd">delivered per run vs offered ${g} · ${fmt(avg(rs,delivered))} Mbps mean delivered</p>`;
+    host.appendChild(panel);
+    const W=440,H=190,box={x:38,y:10,w:W-50,h:H-40};
+    const svg=mkSvg(W,H);
+    const cd=document.createElement('div'); cd.className='chart'; panel.appendChild(cd); cd.appendChild(svg);
+    const ymax=niceMax(Math.max(...rs.map(r=>Math.max(parseFloat(g), delivered(r)||0)))*1.1), bw=box.w/rs.length;
+    const Y=v=>box.y+box.h-(v/ymax)*box.h;
+    axes(svg,box,rs.length*100,ymax,rs.map((_,i)=>i*100+50),yTicksFor(ymax),()=>'',v=>v);
+    el('line',{x1:box.x,x2:box.x+box.w,y1:Y(parseFloat(g)),y2:Y(parseFloat(g)),stroke:C.ul,'stroke-dasharray':'5 4','stroke-width':1.5},svg);
+    el('text',{x:box.x+box.w-4,y:Y(parseFloat(g))-5,'text-anchor':'end','font-size':10.5,fill:C.ul},svg).textContent='offered '+g;
+    rs.forEach((r,i)=>{
+      const cx=box.x+bw*i+bw/2, dlv=delivered(r);
+      const gg=el('g',{},svg);
+      el('rect',{x:cx-bw*0.26,y:Y(dlv),width:bw*0.52,height:box.y+box.h-Y(dlv),rx:3,
+        fill:(r.lost||0)>1000?'#fda4af':C.ul,'fill-opacity':.9},gg);
+      el('text',{x:cx,y:Y(dlv)-6,'text-anchor':'middle','font-size':10.5,'font-weight':600,fill:'#0f172a'},svg).textContent=fmt(dlv,0);
+      el('text',{x:cx,y:box.y+box.h+15,'text-anchor':'middle','font-size':10,fill:C.muted},svg).textContent=tLbl(r);
+      hover(gg,`<b>${tLbl(r)}</b><br>delivered ${fmt(dlv)} of ${g}<br>lost ${r.lost||0} datagrams`);
+    });
+  });
+  if (ulOrder.length >= 2){
+    const worst=ulOrder.map(g=>{
+      const rs=udpUl.filter(r=>r.limit===g);
+      return {g, lost:rs.reduce((s,r)=>s+(r.lost||0),0), mean:avg(rs,delivered)};
+    }).sort((a,b)=>b.lost-a.lost)[0];
+    if (worst.lost>0){
+      $('ul-note').innerHTML='<b>Reading:</b> highest datagram loss at '+worst.g+' offered ('+worst.lost+
+        ' datagrams); delivered ≈'+fmt(worst.mean,0)+' Mbit/s. Offers at or below the delivered rate stay loss-free.';
+    }
+  }
+})();
+}
+
+/* ---------- 4. TCP ---------- */
+if (!tcp.length){
+  $('sec-tcp').style.display='none';
+} else {
+(function(){
+  const cfgMap=new Map();
+  tcp.forEach(r=>{
+    const k=r.mode+'|'+r.streams;
+    if(!cfgMap.has(k)) cfgMap.set(k,{k:r.mode,s:r.streams,runs:[]});
+    cfgMap.get(k).runs.push(r);
+  });
+  const cfgs=[...cfgMap.values()]
+    .sort((a,b)=>a.k===b.k?a.s-b.s:(a.k<b.k?-1:1))
+    .map(c=>({...c,label:(c.k==='download'?'Download':'Upload')+' · '+c.s+' stream'+(c.s>1?'s':'')}));
+  $('c-tcp-bars').innerHTML = '';
+  const W=1000,H=280,box={x:52,y:20,w:W-80,h:H-70};
+  const svg=mkSvg(W,H); $('c-tcp-bars').appendChild(svg);
+  const ymax=niceMax(Math.max(...cfgs.flatMap(c=>[avg(c.runs,r=>r.avg_mbps)||0, avg(c.runs,delivered)||0]))*1.15);
+  const bw=box.w/cfgs.length;
+  axes(svg,box,cfgs.length*100,ymax,cfgs.map((_,i)=>i*100+50),yTicksFor(ymax),()=>'',v=>v);
+  cfgs.forEach((c,i)=>{
+    const cx=box.x+bw*i+bw/2, Y=v=>box.y+box.h-(v/ymax)*box.h;
+    const snd=avg(c.runs,r=>r.avg_mbps), rcv=avg(c.runs,delivered);
+    const g=el('g',{},svg);
+    el('rect',{x:cx-bw*0.36,y:Y(snd),width:bw*0.32,height:box.y+box.h-Y(snd),rx:4,fill:'#bfdbfe'},g);
+    el('rect',{x:cx-bw*0.02,y:Y(rcv),width:bw*0.32,height:box.y+box.h-Y(rcv),rx:4,fill:c.k==='download'?C.dl:C.ul},g);
+    el('text',{x:cx-bw*0.2,y:Y(snd)-6,'text-anchor':'middle','font-size':11.5,fill:C.muted},svg).textContent=fmt(snd);
+    el('text',{x:cx+bw*0.14,y:Y(rcv)-6,'text-anchor':'middle','font-size':12.5,'font-weight':700,fill:'#0f172a'},svg).textContent=fmt(rcv);
+    el('text',{x:cx,y:box.h+box.y+16,'text-anchor':'middle','font-size':12,fill:'#0f172a'},svg).textContent=c.label;
+    el('text',{x:cx,y:box.h+box.y+31,'text-anchor':'middle','font-size':10.5,fill:C.muted},svg).textContent=c.runs.length+' run'+(c.runs.length>1?'s':'');
+    hover(g,`<b>TCP ${c.label}</b><br>sender avg: ${fmt(snd)} Mbps<br>receiver delivered: <b>${fmt(rcv)} Mbps</b>`);
+  });
+  el('text',{x:box.x,y:12,'font-size':11,fill:C.muted},svg).textContent='pale = sender average · solid = receiver delivered';
+  // curves
+  const host=$('c-tcp-curves');
+  host.innerHTML = '';
+  cfgs.forEach(c=>{
+    const withIv=c.runs.filter(r=>r.intervals&&r.intervals.length);
+    const panel=document.createElement('div'); panel.className='panel';
+    const retr=c.runs.reduce((s,r)=>s+(r.intervals||[]).reduce((a,i)=>a+(i.retr||0),0),0);
+    panel.innerHTML=`<h3>TCP ${c.label}</h3><p class="pd">${c.runs.length} run(s) · delivered ≈${fmt(avg(c.runs,delivered))} Mbps${retr?` · ${retr} retransmissions`:''}</p>`;
+    host.appendChild(panel);
+    const cd=document.createElement('div'); cd.className='chart'; panel.appendChild(cd);
+    if(!withIv.length) return;
+    const Wd=440,Ht=180,box2={x:38,y:10,w:Wd-50,h:Ht-34};
+    const svg2=mkSvg(Wd,Ht); cd.appendChild(svg2);
+    const ymax2=niceMax(Math.max(...withIv.flatMap(r=>r.intervals.map(i=>i.mbps)))*1.15);
+    const xmax=Math.max(...withIv.flatMap(r=>r.intervals.map(i=>i.t)));
+    const X=t=>box2.x+(t/xmax)*box2.w, Y=v=>box2.y+box2.h-(v/ymax2)*box2.h;
+    axes(svg2,box2,xmax,ymax2,[0.25,0.5,0.75,1].map(f=>xmax*f).filter(v=>v<=xmax),[0,ymax2/2,ymax2],v=>Math.round(v)+'s',v=>Math.round(v));
+    const col=c.k==='download'?C.dl:C.ul;
+    const n=withIv[0].intervals.length;
+    const sameGrid=withIv.filter(r=>r.intervals.length===n);
+    const mean=[]; for(let i=0;i<n;i++) mean.push(avg(sameGrid,r=>r.intervals[i].mbps));
+    withIv.forEach(r=>el('polyline',{points:r.intervals.map(iv=>`${X(iv.t)},${Y(iv.mbps)}`).join(' '),
+      fill:'none',stroke:col,'stroke-opacity':.3,'stroke-width':1.3},svg2));
+    if(sameGrid.length) el('polyline',{points:mean.map((v,i)=>`${X(sameGrid[0].intervals[i].t)},${Y(v)}`).join(' '),
+      fill:'none',stroke:col,'stroke-width':2.5},svg2);
+  });
+})();
+}
+
+/* ---------- 5. quality table ---------- */
+(function(){
+  const headers=['Protocol','Mode','Offered','Runs','Delivered avg (Mbps)','Delivered range','Mean jitter (ms)','Max jitter (ms)','Datagrams lost'];
+  const body=[];
+  const row=(p,m,g,rs)=>{
+    const vals=rs.map(delivered).filter(v=>v!=null);
+    body.push([p,m,g,rs.length,fmt(avg(rs,delivered)),
+      vals.length?fmt(Math.min(...vals))+' – '+fmt(Math.max(...vals)):'—',
+      fmt(avg(rs,r=>r.jitter_ms||0),2),fmt(Math.max(...rs.map(r=>r.jitter_ms||0)),2),rs.reduce((s,r)=>s+(r.lost||0),0)]);
+  };
+  dlOrder.forEach(g=>row('UDP','Download',g,udpDl.filter(r=>r.limit===g)));
+  ulOrder.forEach(g=>row('UDP','Upload',g,udpUl.filter(r=>r.limit===g)));
+  const unlimDl=udpDl.filter(r=>!r.limit||r.limit==='0');
+  if(unlimDl.length) row('UDP','Download','unlimited',unlimDl);
+  const unlimUl=udpUl.filter(r=>!r.limit||r.limit==='0');
+  if(unlimUl.length) row('UDP','Upload','unlimited',unlimUl);
+  if(tcp.length){
+    row('TCP','Download','unlimited',tcp.filter(r=>r.mode==='download'));
+    row('TCP','Upload','unlimited',tcp.filter(r=>r.mode==='upload'));
+  }
+  $('t-quality').innerHTML='<thead><tr>'+headers.map((h,i)=>`<th${i>2?' class="num"':''}>${h}</th>`).join('')+'</tr></thead><tbody>'+
+    body.map(r=>'<tr>'+r.map((c,i)=>`<td${i>2?' class="num"':''}>${c}</td>`).join('')+'</tr>').join('')+'</tbody>';
+})();
+
+/* ---------- 6. all runs table ---------- */
+(function(){
+  const headers=['Time','Proto','Mode','Offered','Streams','Delivered (Mbps)','Sender avg (Mbps)','Jitter (ms)','Lost dg.','Status'];
+  $('all-summary').textContent='Show '+DATA.length+'-run detail table';
+  $('t-all').innerHTML='<thead><tr>'+headers.map((h,i)=>`<th${i>4?' class="num"':''}>${h}</th>`).join('')+'</tr></thead><tbody>'+
+    DATA.slice().reverse().map(r=>{
+      const status=r.status==='ok'?'ok':(r.status==='stopped'?'stopped':`error${r.error?': '+r.error:''}`);
+      const stStyle=r.status==='error'?' style="color:var(--bad)"':(r.status==='stopped'?' style="color:var(--ul)"':'');
+      return `<tr><td>${r.time.slice(5,16)}</td><td>${r.protocol.toUpperCase()}</td><td>${r.mode}</td>
+      <td>${r.limit||'—'}</td><td class="num">${r.streams}</td><td class="num"><b>${fmt(delivered(r))}</b></td>
+      <td class="num">${fmt(r.avg_mbps)}</td><td class="num">${fmt(r.jitter_ms,2)}</td><td class="num">${r.lost||0}</td>
+      <td${stStyle}>${status}</td></tr>`;}).join('')+'</tbody>';
+  const named=DATA.filter(r=>r.name).length;
+  $('scope-note').innerHTML='<b>Scope &amp; method.</b> ' +
+    (RUN_LABEL ? `Only runs labelled <b>${RUN_LABEL}</b> are included. ` : 'All recorded runs are included. ') +
+    `Each run's delivered rate is the receiver-side measurement; sender averages come from the interval lines. ` +
+    `Failed runs contribute no throughput data and appear only in the table.${named<DATA.length?` ${DATA.length-named} run(s) were unnamed at test time.`:''}`;
+})();
+}
+</script>
+</body>
+</html>

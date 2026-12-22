@@ -531,6 +531,75 @@ input:focus {
     color: #10b981;
 }
 
+/* Scenario picker (report selection) */
+.scenario-picker {
+    margin-bottom: 1rem;
+    padding: 0.75rem 1rem;
+    background: var(--input-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--border-radius-sm);
+}
+
+.scenario-picker-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.scenario-all {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.scenario-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.scenario-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.75rem;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--border-radius-sm);
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: var(--transition);
+}
+
+.scenario-item:hover {
+    background: var(--hover-bg);
+}
+
+.scenario-name {
+    font-weight: 600;
+}
+
+.scenario-meta {
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 0.75rem;
+}
+
+.history-report-link {
+    color: var(--text);
+    text-decoration: underline;
+    text-decoration-color: rgba(255, 255, 255, 0.3);
+    text-underline-offset: 3px;
+}
+
+.history-report-link:hover {
+    text-decoration-color: var(--primary-color);
+}
+
 #historyTable .status-error {
     color: #f43f5e;
     white-space: normal;
