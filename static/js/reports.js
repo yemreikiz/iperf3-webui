@@ -1,6 +1,8 @@
 // Scenario (log folder) bookkeeping: the Test History "Generate Report" button
 // reports the checked scenario folders, or all runs when nothing is checked.
 
+import { loadHistory } from './history.js';
+
 const picker = document.getElementById('scenario-picker');
 const listEl = document.getElementById('scenario-list');
 const allEl = document.getElementById('scenario-all');
@@ -28,6 +30,33 @@ function syncButtons() {
     }
 }
 
+function buildSessionItem(session) {
+    const item = document.createElement('div');
+    item.className = 'session-item';
+
+    const time = document.createElement('span');
+    time.className = 'session-time';
+    time.textContent = session.time ? session.time.slice(5, 16) : '?';
+
+    const type = document.createElement('span');
+    type.textContent = `${(session.protocol || '?').toUpperCase()} ${(session.mode || '?').slice(0, 2).toUpperCase()} · ${session.streams}×${session.limit ? ' · ' + session.limit : ''}`;
+
+    const rate = document.createElement('span');
+    rate.className = 'session-rate';
+    rate.textContent = session.delivered != null ? `${Number(session.delivered).toFixed(1)} Mbps` : '--';
+
+    const jitter = document.createElement('span');
+    jitter.className = 'session-jitter';
+    jitter.textContent = session.jitter_ms != null ? `${Number(session.jitter_ms).toFixed(2)} ms` : '';
+
+    const status = document.createElement('span');
+    status.className = `session-status session-status-${session.status || 'unknown'}`;
+    status.textContent = session.status || '?';
+
+    item.append(time, type, rate, jitter, status);
+    return item;
+}
+
 function renderScenarios(scenarios) {
     listEl.innerHTML = '';
     if (!scenarios.length) {
@@ -38,8 +67,15 @@ function renderScenarios(scenarios) {
     picker.style.display = '';
 
     scenarios.forEach(sc => {
-        const label = document.createElement('label');
-        label.className = 'scenario-item';
+        const row = document.createElement('div');
+        row.className = 'scenario-row';
+
+        const header = document.createElement('div');
+        header.className = 'scenario-row-header';
+
+        const caret = document.createElement('span');
+        caret.className = 'scenario-caret';
+        caret.textContent = '▸';
 
         const cb = document.createElement('input');
         cb.type = 'checkbox';
@@ -58,8 +94,48 @@ function renderScenarios(scenarios) {
         meta.className = 'scenario-meta';
         meta.textContent = `${counts.join(' · ')} — ${sc.first ? sc.first.slice(0, 16) : '?'} → ${sc.last ? sc.last.slice(11, 16) : '?'}`;
 
-        label.append(cb, name, meta);
-        listEl.appendChild(label);
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'scenario-delete';
+        delBtn.textContent = '✕';
+        delBtn.title = 'Delete this scenario folder and its runs';
+        delBtn.addEventListener('click', async e => {
+            e.stopPropagation();
+            if (!confirm(`Delete scenario "${sc.name}" and its ${sc.runs} run(s)? This cannot be undone.`)) return;
+            delBtn.disabled = true;
+            try {
+                const response = await fetch('/scenario/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: sc.name })
+                });
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || 'Delete failed.');
+                }
+                await loadScenarios();
+                loadHistory();
+            } catch (error) {
+                alert(error.message);
+                delBtn.disabled = false;
+            }
+        });
+
+        header.append(caret, cb, name, meta, delBtn);
+
+        const sessionList = document.createElement('div');
+        sessionList.className = 'session-list';
+        (sc.sessions || []).forEach(session => sessionList.appendChild(buildSessionItem(session)));
+
+        // Clicking the header (but not the checkbox) expands/collapses the folder.
+        header.addEventListener('click', e => {
+            if (e.target === cb) return;
+            row.classList.toggle('open');
+            caret.textContent = row.classList.contains('open') ? '▾' : '▸';
+        });
+
+        row.append(header, sessionList);
+        listEl.appendChild(row);
     });
 
     datalist.innerHTML = '';

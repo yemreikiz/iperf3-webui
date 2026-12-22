@@ -88,13 +88,18 @@
   <div class="chart" id="c-timeline"></div>
 </section>
 
+<section id="sec-persec">
+  <h2>Per-second throughput — each run</h2>
+  <p class="desc">Per-interval bandwidth measured within every run, plotted second by second.
+  Dashed line marks the offered rate for UDP runs.</p>
+  <div class="grid c3" id="c-persec"></div>
+</section>
+
 <section id="sec-udp-dl">
   <h2>UDP download — by offered rate <span class="tag dl">DL</span></h2>
   <p class="desc">Bars show mean delivered throughput with min–max range per offered rate;
   the dashed line marks the offered target.</p>
   <div class="chart" id="c-dl-bars"></div>
-  <h3 style="font-size:14px;margin:18px 0 8px">Per-second throughput within each run</h3>
-  <div class="grid c3" id="c-dl-curves"></div>
   <div class="note" id="dl-note"></div>
 </section>
 
@@ -314,6 +319,38 @@ $('kpis').innerHTML = kpis.map(k=>
   });
 })();
 
+/* ---------- per-second throughput: one plot per run ---------- */
+(function(){
+  const host=$('c-persec');
+  const withIv=DATA.filter(r=>r.intervals&&r.intervals.length);
+  if(!withIv.length){ $('sec-persec').style.display='none'; return; }
+  withIv.forEach(r=>{
+    const isDl=r.mode==='download';
+    const col=isDl?C.dl:C.ul;
+    const panel=document.createElement('div'); panel.className='panel';
+    const sub=(r.limit?'offered '+r.limit+' · ':'')+(r.protocol==='tcp'?r.streams+'× stream'+(r.streams>1?'s':''):(r.streams>1?r.streams+'× streams · ':''));
+    panel.innerHTML=`<h3>${tLbl(r)} <span style="color:var(--muted);font-weight:400">· ${r.protocol.toUpperCase()} ${r.mode} · ${sub}delivered ${fmt(delivered(r))} Mbps</span></h3>`;
+    host.appendChild(panel);
+    const W=280,H=170,box={x:34,y:8,w:W-44,h:H-32};
+    const svg=mkSvg(W,H);
+    const cd=document.createElement('div'); cd.className='chart'; panel.appendChild(cd); cd.appendChild(svg);
+    const ymax=niceMax(Math.max(...r.intervals.map(i=>i.mbps))*1.1);
+    const xmax=Math.max(...r.intervals.map(i=>i.t));
+    const X=t=>box.x+(t/xmax)*box.w, Y=v=>box.y+box.h-(v/ymax)*box.h;
+    axes(svg,box,xmax,ymax,[0.25,0.5,0.75,1].map(f=>xmax*f).filter(v=>v<=xmax),yTicksFor(ymax),
+      v=>Math.round(v)+'s',v=>Math.round(v));
+    const off=offeredOf(r);
+    if(off!=null&&off<=ymax) el('line',{x1:box.x,x2:box.x+box.w,y1:Y(off),y2:Y(off),stroke:C.ref,'stroke-dasharray':'4 4','stroke-width':1.2},svg);
+    el('polyline',{points:r.intervals.map(iv=>`${X(iv.t)},${Y(iv.mbps)}`).join(' '),
+      fill:'none',stroke:col,'stroke-width':2},svg);
+    r.intervals.forEach(iv=>el('circle',{cx:X(iv.t),cy:Y(iv.mbps),r:2,fill:col},svg));
+    hover(svg,
+      `<b>${r.protocol.toUpperCase()} ${r.mode}</b> · ${tLbl(r)}<br>offered: ${r.limit||'unlimited'}<br>`+
+      (r.protocol==='udp'?`jitter: ${fmt(r.jitter_ms,2)} ms · lost: ${r.lost??0}<br>`:'')+
+      `mean: ${fmt(avg(r.intervals,i=>i.mbps))} Mbps`);
+  });
+})();
+
 /* ---------- 2. UDP download bars + curves ---------- */
 const dlOrder = limitsOf(udpDl);
 if (!udpDl.length){
@@ -349,39 +386,8 @@ if (!udpDl.length){
   });
 })();
 
-/* per-group interval curve small multiples */
+/* auto-note: detect where delivered throughput stops tracking the offer */
 (function(){
-  const host=$('c-dl-curves');
-  host.innerHTML = '';
-  dlOrder.forEach(g=>{
-    const rs=udpDl.filter(r=>r.limit===g && r.intervals && r.intervals.length);
-    if(!rs.length) return;
-    const all=udpDl.filter(r=>r.limit===g);
-    const panel=document.createElement('div'); panel.className='panel';
-    panel.innerHTML=`<h3>Offered ${g} <span style="color:var(--muted);font-weight:400">· ${all.length} run${all.length>1?'s':''}</span></h3>
-      <p class="pd">mean ${fmt(avg(all,delivered))} Mbps delivered · jitter ≤ ${fmt(Math.max(...all.map(r=>r.jitter_ms||0)),2)} ms</p>`;
-    host.appendChild(panel);
-    const W=280,H=170,box={x:34,y:8,w:W-44,h:H-32};
-    const svg=mkSvg(W,H);
-    const cd=document.createElement('div'); cd.className='chart'; panel.appendChild(cd); cd.appendChild(svg);
-    const ymax=niceMax(Math.max(...rs.flatMap(r=>r.intervals.map(i=>i.mbps)))*1.1);
-    const xmax=Math.max(...rs.flatMap(r=>r.intervals.map(i=>i.t)));
-    const X=t=>box.x+(t/xmax)*box.w, Y=v=>box.y+box.h-(v/ymax)*box.h;
-    axes(svg,box,xmax,ymax,[0.25,0.5,0.75,1].map(f=>xmax*f).filter(v=>v<=xmax),[0,ymax/2,ymax],
-      v=>Math.round(v)+'s',v=>Math.round(v));
-    el('line',{x1:box.x,x2:box.x+box.w,y1:Y(parseFloat(g)),y2:Y(parseFloat(g)),stroke:C.ref,'stroke-dasharray':'4 4','stroke-width':1.2},svg);
-    // mean curve over runs sharing the first run's interval grid
-    const n=rs[0].intervals.length;
-    const sameGrid=rs.filter(r=>r.intervals.length===n);
-    const mean=[]; for(let i=0;i<n;i++) mean.push(avg(sameGrid,r=>r.intervals[i].mbps));
-    rs.forEach(r=>{
-      const pts=r.intervals.map(iv=>`${X(iv.t)},${Y(iv.mbps)}`).join(' ');
-      el('polyline',{points:pts,fill:'none',stroke:C.dl,'stroke-opacity':.22,'stroke-width':1.2},svg);
-    });
-    if(sameGrid.length) el('polyline',{points:mean.map((v,i)=>`${X(sameGrid[0].intervals[i].t)},${Y(v)}`).join(' '),
-      fill:'none',stroke:C.dl,'stroke-width':2.5},svg);
-  });
-  // auto-note: detect where delivered throughput stops tracking the offer
   if (dlOrder.length >= 2){
     const means=dlOrder.map(g=>{
       const rs=udpDl.filter(r=>r.limit===g);

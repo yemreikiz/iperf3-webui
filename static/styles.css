@@ -559,25 +559,39 @@ input:focus {
 
 .scenario-list {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+    flex-direction: column;
+    gap: 0.4rem;
+    max-height: 320px;
+    overflow-y: auto;
 }
 
-.scenario-item {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.4rem 0.75rem;
+.scenario-row {
     background: var(--card-bg);
     border: 1px solid var(--card-border);
     border-radius: var(--border-radius-sm);
+    overflow: hidden;
+}
+
+.scenario-row-header {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.5rem 0.75rem;
     cursor: pointer;
     font-size: 0.85rem;
     transition: var(--transition);
+    user-select: none;
 }
 
-.scenario-item:hover {
+.scenario-row-header:hover {
     background: var(--hover-bg);
+}
+
+.scenario-caret {
+    font-size: 0.7rem;
+    color: rgba(255, 255, 255, 0.5);
+    width: 0.8rem;
+    flex-shrink: 0;
 }
 
 .scenario-name {
@@ -587,6 +601,87 @@ input:focus {
 .scenario-meta {
     color: rgba(255, 255, 255, 0.5);
     font-size: 0.75rem;
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+.scenario-delete {
+    background: none;
+    border: none;
+    color: rgba(255, 255, 255, 0.35);
+    font-size: 0.8rem;
+    cursor: pointer;
+    padding: 0.15rem 0.4rem;
+    border-radius: 4px;
+    transition: var(--transition);
+    flex-shrink: 0;
+}
+
+.scenario-delete:hover {
+    color: #f43f5e;
+    background: rgba(244, 63, 94, 0.12);
+}
+
+.scenario-delete:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.session-list {
+    display: none;
+    border-top: 1px solid var(--card-border);
+    padding: 0.25rem 0.75rem 0.25rem 2.2rem;
+    background: rgba(0, 0, 0, 0.15);
+}
+
+.scenario-row.open .session-list {
+    display: block;
+}
+
+.session-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.3rem 0;
+    font-size: 0.78rem;
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.08);
+    white-space: nowrap;
+}
+
+.session-item:last-child {
+    border-bottom: none;
+}
+
+.session-time {
+    color: rgba(255, 255, 255, 0.5);
+    font-variant-numeric: tabular-nums;
+}
+
+.session-rate {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.session-jitter {
+    color: rgba(255, 255, 255, 0.5);
+    font-variant-numeric: tabular-nums;
+}
+
+.session-status {
+    margin-left: auto;
+    font-weight: 600;
+}
+
+.session-status-ok {
+    color: #10b981;
+}
+
+.session-status-stopped {
+    color: #f59e0b;
+}
+
+.session-status-error {
+    color: #f43f5e;
 }
 
 .history-report-link {

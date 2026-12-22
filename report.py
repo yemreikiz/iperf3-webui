@@ -153,7 +153,7 @@ def load_runs(scenarios=None):
 
 
 def scenarios_summary():
-    """Per-scenario run counts and time range, for the report selection UI."""
+    """Per-scenario run counts, time range, and per-session summaries for the UI."""
     if not os.path.exists(RESULTS_CSV):
         return []
     groups = {}
@@ -162,7 +162,7 @@ def scenarios_summary():
             name = scenario_of(row)
             group = groups.setdefault(name, {
                 "name": name, "runs": 0, "ok": 0, "stopped": 0, "error": 0,
-                "first": None, "last": None,
+                "first": None, "last": None, "sessions": [],
             })
             group["runs"] += 1
             status = (row.get("status") or "").strip()
@@ -173,4 +173,17 @@ def scenarios_summary():
                 group["first"] = timestamp
             if group["last"] is None or timestamp > group["last"]:
                 group["last"] = timestamp
+            receiver = _num(row.get("receiver_mbps"))
+            group["sessions"].append({
+                "time": timestamp,
+                "protocol": row.get("protocol", ""),
+                "mode": row.get("mode", ""),
+                "streams": _num(row.get("streams"), int) or 1,
+                "limit": row.get("bandwidth_limit", ""),
+                "delivered": receiver if receiver is not None else _num(row.get("avg_mbps")),
+                "jitter_ms": _num(row.get("jitter_ms")),
+                "status": status,
+            })
+    for group in groups.values():
+        group["sessions"].sort(key=lambda s: s["time"])
     return sorted(groups.values(), key=lambda g: g["name"])

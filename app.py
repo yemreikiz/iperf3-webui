@@ -479,6 +479,44 @@ def list_scenarios():
     return jsonify({"scenarios": report_gen.scenarios_summary()}), 200
 
 
+@app.route("/scenario/delete", methods=["POST"])
+def delete_scenario():
+    global active_test
+    data = request.get_json(silent=True) or {}
+    name = str(data.get("name") or "").strip()
+    if not name:
+        return jsonify({"error": "Scenario name is required."}), 400
+
+    scenario_dir = os.path.normpath(os.path.join(LOGS_DIR, name))
+    logs_root = os.path.abspath(LOGS_DIR)
+    if os.path.abspath(scenario_dir) == logs_root or not os.path.abspath(scenario_dir).startswith(logs_root + os.sep):
+        return jsonify({"error": "Invalid scenario name."}), 400
+    if not os.path.isdir(scenario_dir):
+        return jsonify({"error": "Scenario folder does not exist."}), 404
+
+    with active_test_lock:
+        if active_test is not None and not active_test.done.is_set():
+            running_scenario = _sanitize_name(active_test.params["test_name"]) or "unnamed"
+            if running_scenario == name:
+                return jsonify({"error": "Cannot delete the scenario of the running test."}), 409
+
+    deleted_rows = 0
+    if os.path.exists(RESULTS_CSV):
+        with open(RESULTS_CSV, newline="") as f:
+            reader = csv.DictReader(f)
+            fieldnames = reader.fieldnames or []
+            rows = list(reader)
+        kept = [row for row in rows if report_gen.scenario_of(row) != name]
+        deleted_rows = len(rows) - len(kept)
+        with open(RESULTS_CSV, "w", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore", restval="")
+            writer.writeheader()
+            writer.writerows(kept)
+
+    shutil.rmtree(scenario_dir)
+    return jsonify({"status": "deleted", "runs_removed": deleted_rows}), 200
+
+
 @app.route("/results/export", methods=["GET"])
 def export_results():
     if not os.path.exists(RESULTS_CSV):
