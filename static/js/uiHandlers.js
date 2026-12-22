@@ -19,6 +19,10 @@ document.getElementById('streams').addEventListener('input', () => {
     // console.log('Updated streams:', state.streams);
 });
 
+document.getElementById('duration').addEventListener('input', () => {
+    state.duration = document.getElementById('duration').value;
+});
+
 document.getElementById('bandwidth').addEventListener('input', () => {
     state.bandwidth = document.getElementById('bandwidth').value;
     updateBandwidthTotalHint();

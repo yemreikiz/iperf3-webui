@@ -4,6 +4,7 @@ import queue
 import re
 import subprocess
 import threading
+import time
 from datetime import datetime
 
 import requests
@@ -17,7 +18,7 @@ LOGS_DIR = "logs"
 RESULTS_CSV = os.path.join(RESULTS_DIR, "results.csv")
 CSV_FIELDS = [
     "timestamp", "test_name", "target", "port", "protocol", "mode", "streams",
-    "bandwidth_limit", "avg_mbps", "max_mbps", "receiver_mbps",
+    "duration_s", "bandwidth_limit", "avg_mbps", "max_mbps", "receiver_mbps",
     "jitter_ms", "lost_datagrams", "status", "error", "log_file",
 ]
 
@@ -40,6 +41,8 @@ class IperfTest:
         self.raw_lines = []
         self.command = []
         self.returncode = None
+        self.process = None
+        self.stopped = False
 
 
 def convert_bandwidth(value, target_unit="Mbps"):
@@ -107,6 +110,14 @@ def run_iperf():
     except (TypeError, ValueError):
         return jsonify({"error": "Streams must be a positive integer."}), 400
 
+    try:
+        duration = int(data.get("duration", 10))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Duration must be a positive integer number of seconds."}), 400
+
+    if not 1 <= duration <= 3600:
+        return jsonify({"error": "Duration must be between 1 and 3600 seconds."}), 400
+
     if not target:
         return jsonify({"error": "Target is required."}), 400
 
@@ -135,6 +146,7 @@ def run_iperf():
         "test_name": test_name,
         "port": int(port),
         "streams": streams,
+        "duration": duration,
         "protocol": protocol,
         "mode": mode,
         "bandwidth": bandwidth,
@@ -152,11 +164,40 @@ def run_iperf():
     return jsonify({"status": "iperf3 started"}), 200
 
 
+@app.route("/stop_iperf", methods=["POST"])
+def stop_iperf():
+    test = active_test
+    if test is None or test.done.is_set():
+        return jsonify({"error": "No test is running."}), 404
+
+    test.stopped = True
+    process = test.process
+    if process is not None and process.poll() is None:
+        process.terminate()
+        # Give iperf3 a moment to flush its summary; SIGTERM alone can leave
+        # partial output if we reap it too aggressively.
+        for _ in range(50):
+            if process.poll() is not None:
+                break
+            time.sleep(0.1)
+        else:
+            process.kill()
+
+    return jsonify({"status": "stopping"}), 200
+
+
+@app.route("/test_status", methods=["GET"])
+def test_status():
+    test = active_test
+    running = test is not None and not test.done.is_set()
+    return jsonify({"running": running}), 200
+
+
 def _run_iperf(test):
     params = test.params
-    cmd = ["iperf3", "-c", params["target"], "-p", str(params["port"]), "-P", str(params["streams"])]
+    cmd = ["iperf3", "-c", params["target"], "-p", str(params["port"]), "-P", str(params["streams"]), "-t", str(params["duration"])]
     if params["protocol"] == "udp":
-        cmd += ["-u", "-b", params["bandwidth"], "-t", "10"]
+        cmd += ["-u", "-b", params["bandwidth"]]
     if params["mode"] == "download":
         cmd.append("-R")
     cmd.append("--forceflush")
@@ -176,6 +217,8 @@ def _run_iperf(test):
         test.done.set()
         _record_result(test)
         return
+
+    test.process = process
 
     for line in process.stdout:
         line = line.strip()
@@ -308,7 +351,15 @@ def _record_result(test):
             error_line = line
             break
 
-    status = "ok" if test.returncode == 0 and receiver_rates else "error"
+    # A stopped test keeps whatever interval stats it collected; iperf3 is
+    # killed before printing the final receiver summary, so receiver-side
+    # values (and UDP jitter/loss) may be missing.
+    if test.stopped:
+        status = "stopped"
+    elif test.returncode == 0 and receiver_rates:
+        status = "ok"
+    else:
+        status = "error"
     if status == "error" and not error_line:
         error_line = f"iperf3 exited with code {test.returncode}"
 
@@ -320,6 +371,7 @@ def _record_result(test):
         "protocol": params["protocol"],
         "mode": params["mode"],
         "streams": params["streams"],
+        "duration_s": params["duration"],
         "bandwidth_limit": params["bandwidth"] if params["protocol"] == "udp" else "",
         "avg_mbps": round(sum(interval_rates) / len(interval_rates), 2) if interval_rates else "",
         "max_mbps": round(max(interval_rates), 2) if interval_rates else "",

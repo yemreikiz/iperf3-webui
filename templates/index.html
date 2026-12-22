@@ -179,6 +179,11 @@
                     <input type="number" id="streams" min="1" max="10" value="8">
                 </div>
 
+                <div class="field">
+                    <label for="duration">Duration <span class="hint">(seconds, 1–3600)</span></label>
+                    <input type="number" id="duration" min="1" max="3600" value="10">
+                </div>
+
                 <div class="field" id="bandwidth-field" style="display: none;">
                     <label for="bandwidth">Bandwidth per Stream <span class="hint">(e.g. 50M, 1G — 0 for unlimited)</span></label>
                     <input type="text" id="bandwidth" value="0" placeholder="e.g. 50M">
@@ -186,12 +191,21 @@
                 </div>
             </div>
 
-            <button id="runBtn" class="run-btn">
-                <svg class="btn-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                </svg>
-                Run Speed Test
-            </button>
+            <div class="run-stop-container">
+                <button id="runBtn" class="run-btn">
+                    <svg class="btn-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                    </svg>
+                    Run Speed Test
+                </button>
+                <button id="stopBtn" class="run-btn stop-btn" style="display: none;">
+                    <svg class="btn-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 10h6v4H9z"/>
+                    </svg>
+                    Stop Test
+                </button>
+            </div>
         </div>
 
         <!-- Output Section -->
@@ -223,9 +237,11 @@
                             <th>Target</th>
                             <th>Type</th>
                             <th>Streams</th>
+                            <th>Duration</th>
                             <th>Limit</th>
                             <th>Average</th>
                             <th>Maximum</th>
+                            <th>Jitter</th>
                             <th>Status</th>
                         </tr>
                     </thead>

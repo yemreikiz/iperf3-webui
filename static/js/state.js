@@ -3,6 +3,7 @@ const state = {
   testName: '',
   port: '5201',
   streams: '8',
+  duration: '10',
   bandwidth: '0',
   protocol: 'tcp',           // Default protocol
   mode: 'download',          // Default mode
@@ -41,6 +42,13 @@ export default {
   },
   set streams(value) {
     state.streams = value;
+  },
+
+  get duration() {
+    return state.duration;
+  },
+  set duration(value) {
+    state.duration = value;
   },
 
   get bandwidth() {

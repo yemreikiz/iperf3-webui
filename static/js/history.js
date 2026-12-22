@@ -26,7 +26,7 @@ function renderHistory(results) {
     if (results.length === 0) {
         const row = document.createElement('tr');
         addCell(row, 'No tests recorded yet.', 'history-empty');
-        row.firstChild.colSpan = 9;
+        row.firstChild.colSpan = 11;
         tbody.appendChild(row);
         return;
     }
@@ -41,14 +41,25 @@ function renderHistory(results) {
         addCell(row, result.target);
         addCell(row, type);
         addCell(row, result.streams);
+        addCell(row, result.duration_s ? `${result.duration_s}s` : '--');
         addCell(row, limit);
         addCell(row, formatMbps(result.avg_mbps));
         addCell(row, formatMbps(result.max_mbps));
+        // Jitter is only meaningful for UDP runs; TCP rows have no jitter data.
+        addCell(row, result.jitter_ms ? `${result.jitter_ms} ms` : '--');
 
-        const statusText = result.status === 'ok'
-            ? 'OK'
-            : `Error${result.error ? `: ${result.error}` : ''}`;
-        addCell(row, statusText, result.status === 'ok' ? 'status-ok' : 'status-error');
+        let statusText;
+        let statusClass;
+        if (result.status === 'ok') {
+            statusText = 'OK';
+            statusClass = 'status-ok';
+        } else if (result.status === 'stopped') {
+            statusText = 'Stopped';
+        } else {
+            statusText = `Error${result.error ? `: ${result.error}` : ''}`;
+            statusClass = 'status-error';
+        }
+        addCell(row, statusText, statusClass);
 
         tbody.appendChild(row);
     });

@@ -404,6 +404,29 @@ input:focus {
     transform: translateY(0);
 }
 
+.run-stop-container {
+    display: flex;
+    gap: 1rem;
+}
+
+.run-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.stop-btn {
+    background: linear-gradient(333deg, #dc2626 20%, #f87171 100%);
+    box-shadow: 0 8px 24px rgba(220, 38, 38, 0.4);
+    flex: 0 0 auto;
+    width: auto;
+    padding: 1rem 2rem;
+}
+
+.stop-btn:hover {
+    box-shadow: 0 12px 32px rgba(220, 38, 38, 0.5);
+}
+
 .btn-icon {
     width: 20px;
     height: 20px;
