@@ -73,14 +73,12 @@ document.getElementById('tcpBtn').addEventListener('click', () => {
     document.getElementById('tcpBtn').classList.add('active');
     document.getElementById('udpBtn').classList.remove('active');
     state.protocol = 'tcp';
-    document.getElementById('bandwidth-field').style.display = 'none';
 });
 
 document.getElementById('udpBtn').addEventListener('click', () => {
     document.getElementById('udpBtn').classList.add('active');
     document.getElementById('tcpBtn').classList.remove('active');
     state.protocol = 'udp';
-    document.getElementById('bandwidth-field').style.display = '';
 });
 
 ['Kbits', 'Mbits', 'Gbits'].forEach(unit => {

@@ -139,7 +139,7 @@ def run_iperf():
     except (TypeError, ValueError):
         return jsonify({"error": "Port must be a number between 1 and 65535."}), 400
 
-    if protocol == "udp" and not bandwidth_input_pattern.match(bandwidth):
+    if not bandwidth_input_pattern.match(bandwidth):
         return jsonify(
             {"error": "Invalid bandwidth. Use a value like 50M, 1G, or 0 for unlimited."}
         ), 400
@@ -201,6 +201,9 @@ def _run_iperf(test):
     cmd = ["iperf3", "-c", params["target"], "-p", str(params["port"]), "-P", str(params["streams"]), "-t", str(params["duration"])]
     if params["protocol"] == "udp":
         cmd += ["-u", "-b", params["bandwidth"]]
+    elif params["bandwidth"] != "0":
+        # Recent iperf3 paces TCP senders with -b as well; older versions ignore it.
+        cmd += ["-b", params["bandwidth"]]
     if params["mode"] == "download":
         cmd.append("-R")
     cmd.append("--forceflush")
@@ -420,7 +423,7 @@ def _record_result(test):
         "mode": params["mode"],
         "streams": params["streams"],
         "duration_s": params["duration"],
-        "bandwidth_limit": params["bandwidth"] if params["protocol"] == "udp" else "",
+        "bandwidth_limit": params["bandwidth"] if params["protocol"] == "udp" or params["bandwidth"] != "0" else "",
         "avg_mbps": round(sum(interval_rates) / len(interval_rates), 2) if interval_rates else "",
         "max_mbps": round(max(interval_rates), 2) if interval_rates else "",
         "receiver_mbps": round(receiver_rates[-1], 2) if receiver_rates else "",

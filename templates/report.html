@@ -114,8 +114,9 @@
 
 <section id="sec-tcp">
   <h2>TCP — download &amp; upload</h2>
-  <p class="desc">TCP runs use the kernel's congestion control (no offered-rate limit). Sender average vs
-  receiver-delivered average per configuration; multi-stream runs show the [SUM] curve.</p>
+  <p class="desc">TCP runs use the kernel's congestion control; an optional per-stream limit (recent iperf3
+  versions pace TCP senders with -b) may cap them. Sender average vs receiver-delivered average per
+  configuration; multi-stream runs show the [SUM] curve.</p>
   <div class="chart" id="c-tcp-bars"></div>
   <div class="grid c2" id="c-tcp-curves" style="margin-top:14px"></div>
 </section>
@@ -557,8 +558,14 @@ if (!tcp.length){
   const unlimUl=udpUl.filter(r=>!r.limit||r.limit==='0');
   if(unlimUl.length) row('UDP','Upload','unlimited',unlimUl);
   if(tcp.length){
-    row('TCP','Download','unlimited',tcp.filter(r=>r.mode==='download'));
-    row('TCP','Upload','unlimited',tcp.filter(r=>r.mode==='upload'));
+    const tcpLimits=[...new Set(tcp.map(r=>r.limit).filter(l=>l&&l!=='0'))];
+    tcpLimits.forEach(g=>{
+      row('TCP','Download',g,tcp.filter(r=>r.mode==='download'&&r.limit===g));
+      row('TCP','Upload',g,tcp.filter(r=>r.mode==='upload'&&r.limit===g));
+    });
+    const tcpUnlim=tcp.filter(r=>!r.limit||r.limit==='0');
+    row('TCP','Download','unlimited',tcpUnlim.filter(r=>r.mode==='download'));
+    row('TCP','Upload','unlimited',tcpUnlim.filter(r=>r.mode==='upload'));
   }
   $('t-quality').innerHTML='<thead><tr>'+headers.map((h,i)=>`<th${i>2?' class="num"':''}>${h}</th>`).join('')+'</tr></thead><tbody>'+
     body.map(r=>'<tr>'+r.map((c,i)=>`<td${i>2?' class="num"':''}>${c}</td>`).join('')+'</tr>').join('')+'</tbody>';
