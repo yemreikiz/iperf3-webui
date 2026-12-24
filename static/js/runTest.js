@@ -14,6 +14,14 @@ const bandwidthRegex = /^0$|^\d+(\.\d+)?[KMG]$/i;
 
 let stoppedByUser = false;
 
+// Terminal-style auto-scroll: follow new output while pinned near the bottom;
+// scrolling up to inspect history pauses the auto-follow.
+function appendResult(text) {
+    const pinned = resultEl.scrollHeight - resultEl.scrollTop - resultEl.clientHeight < 40;
+    resultEl.textContent += text;
+    if (pinned) resultEl.scrollTop = resultEl.scrollHeight;
+}
+
 function setRunning(running) {
     runBtn.disabled = running;
     stopBtn.style.display = running ? '' : 'none';
@@ -44,7 +52,7 @@ function startStreaming() {
         if (isNaN(value)) {
             // Non-numeric payload: iperf3 error or "server is busy" message.
             statusEl.textContent = 'Error';
-            resultEl.textContent += event.data + '\n';
+            appendResult(event.data + '\n');
             return;
         }
 
@@ -54,7 +62,7 @@ function startStreaming() {
         if (value > state.maxBandwidth) state.maxBandwidth = value;
 
         statusEl.textContent = 'Running';
-        resultEl.textContent += event.data + '\n';
+        appendResult(event.data + '\n');
     };
 
     eventSource.onerror = (error) => {
@@ -78,7 +86,7 @@ stopBtn.addEventListener('click', async () => {
         // The SSE stream ends once iperf3 exits; its handler restores the UI.
     } catch (error) {
         console.error("Stop error:", error);
-        resultEl.textContent += error.message + '\n';
+        appendResult(error.message + '\n');
         statusEl.textContent = 'Error';
         setRunning(false);
     } finally {
@@ -115,6 +123,7 @@ runBtn.addEventListener('click', async () => {
     }
 
     resultEl.textContent = "Running iPerf3...\n";
+    resultEl.scrollTop = 0;
     stoppedByUser = false;
     state.bandwidthSum = 0;
     state.bandwidthCount = 0;

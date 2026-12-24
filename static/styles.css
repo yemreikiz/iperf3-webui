@@ -457,10 +457,36 @@ input:focus {
     padding: 1.25rem;
     border-radius: var(--border-radius-sm);
     overflow-x: auto;
+    overflow-y: auto;
+    max-height: 360px;
+    overscroll-behavior: contain;
     font-size: 0.875rem;
     line-height: 1.6;
     color: #10b981;
     border: 1px solid rgba(16, 185, 129, 0.2);
+}
+
+/* Thin, visible scrollbars for the log terminal and scenario pane */
+#output pre::-webkit-scrollbar,
+.scenario-list::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+#output pre::-webkit-scrollbar-thumb,
+.scenario-list::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 4px;
+}
+
+#output pre::-webkit-scrollbar-thumb:hover,
+.scenario-list::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.35);
+}
+
+#output pre::-webkit-scrollbar-track,
+.scenario-list::-webkit-scrollbar-track {
+    background: transparent;
 }
 
 /* Test History */
@@ -562,7 +588,7 @@ input:focus {
     flex-direction: column;
     gap: 0.4rem;
     max-height: 320px;
-    overflow-y: auto;
+    overflow: auto;
 }
 
 .scenario-row {
@@ -570,6 +596,11 @@ input:focus {
     border: 1px solid var(--card-border);
     border-radius: var(--border-radius-sm);
     overflow: hidden;
+    /* Keep each row at its natural size; the list scrolls instead of
+       compressing the rows (flex-shrink would squish siblings when one
+       expands past the pane's max height). */
+    flex-shrink: 0;
+    min-width: max-content;
 }
 
 .scenario-row-header {
@@ -596,6 +627,8 @@ input:focus {
 
 .scenario-name {
     font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .scenario-meta {
@@ -603,6 +636,8 @@ input:focus {
     font-size: 0.75rem;
     margin-left: auto;
     white-space: nowrap;
+    padding-left: 1rem;
+    flex-shrink: 0;
 }
 
 .scenario-delete {
@@ -646,6 +681,8 @@ input:focus {
     font-size: 0.78rem;
     border-bottom: 1px dashed rgba(255, 255, 255, 0.08);
     white-space: nowrap;
+    width: max-content;
+    min-width: 100%;
 }
 
 .session-item:last-child {

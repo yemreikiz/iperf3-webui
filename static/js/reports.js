@@ -89,6 +89,7 @@ function renderScenarios(scenarios) {
         const name = document.createElement('span');
         name.className = 'scenario-name';
         name.textContent = sc.name;
+        name.title = sc.name;
 
         const meta = document.createElement('span');
         meta.className = 'scenario-meta';
